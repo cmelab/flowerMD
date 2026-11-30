@@ -261,6 +261,44 @@ class PEKK_meta(Polymer):
         )
 
 
+class P3HT(Polymer):
+    """Create a Poly(3-hexylthiophene) (P3HT) chain.
+
+
+    Parameters
+    ----------
+    lengths : int, required
+        The number of monomer repeat units in the chain.
+    num_mols : int, required
+        The number of chains to create.
+    name : str, default 'P3HT'
+        The name of the polymer. Setting the name is
+        important for using the `speedup_by_moltag=True`
+        parameter with polydisperse systems, or other
+        mixtures. This helps improve performance
+        for large systems.
+
+    """
+
+    def __init__(self, lengths, num_mols, name="P3HT", **kwargs):
+        smiles = "CCCCCCC1=C(-*)SC(-*)=C1"
+        file = os.path.join(MON_DIR, "P3HT.mol2")
+        bond_indices = [35, 36]  # Update for P3HT
+        bond_length = 0.148  # Update for P3HT
+        bond_orientation = [[0, 0, -1], [0, 0, 1]]
+        super(P3HT, self).__init__(
+            lengths=lengths,
+            num_mols=num_mols,
+            smiles=smiles,
+            name=name,
+            file=file,
+            bond_indices=bond_indices,
+            bond_length=bond_length,
+            bond_orientation=bond_orientation,
+            **kwargs,
+        )
+
+
 class LJChain(Polymer):
     """Create a coarse-grained bead-spring polymer chain.
 
