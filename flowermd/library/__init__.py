@@ -26,6 +26,7 @@ from .forcefields import (
 from .polymers import (
     PEEK,
     PEKK,
+    P3HT,
     PPS,
     EllipsoidChain,
     EllipsoidChainRand,
