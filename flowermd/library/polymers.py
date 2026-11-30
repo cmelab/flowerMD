@@ -260,6 +260,7 @@ class PEKK_meta(Polymer):
             **kwargs,
         )
 
+
 class P3HT(Polymer):
     """Create a Poly(3-hexylthiophene) (P3HT) chain.
 
@@ -282,9 +283,9 @@ class P3HT(Polymer):
     def __init__(self, lengths, num_mols, name="P3HT", **kwargs):
         smiles = "CCCCCCC1=C(-*)SC(-*)=C1"
         file = os.path.join(MON_DIR, "P3HT.mol2")
-        bond_indices = [35, 36]   #Update for P3HT
-        bond_length = 0.148       #Update for P3HT
-        bond_orientation = [[0, 0, -1], [0, 0, 1]] 
+        bond_indices = [35, 36]  # Update for P3HT
+        bond_length = 0.148  # Update for P3HT
+        bond_orientation = [[0, 0, -1], [0, 0, 1]]
         super(P3HT, self).__init__(
             lengths=lengths,
             num_mols=num_mols,
