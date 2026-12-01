@@ -334,7 +334,7 @@ class BeadSpring(BaseHOOMDForcefield):
         The cutoff radius for the LJ potential.
     beads : dict, required
         A dictionary of bead types. Each bead type should be a dictionary with
-r_cut        the keys "epsilon" and "sigma" that correspond to the LJ parameters.
+        the keys "epsilon" and "sigma" that correspond to the LJ parameters.
     bonds : dict, default None
         A dictionary of bond types separated by a dash. Each bond type should
         be a dictionary with the keys "r0" and "k" that correspond to the
