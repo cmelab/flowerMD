@@ -1,6 +1,5 @@
 import numpy as np
 import unyt as u
-import warnings
 
 """utils.py
    utility methods for flowerMD.
@@ -36,8 +35,8 @@ def get_target_box_mass_density(
     Returns
     #be specific about the units of the returned box
     """
-    #are kwargs unyt quantities?
-    #convert unyt quantities into standard metric for box calculation
+    # are kwargs unyt quantities?
+    # convert unyt quantities into standard metric for box calculation
     required_units = u.Unit("kg") / u.Unit("m**3")
     if density.units.dimensions != required_units.dimensions:
         raise ValueError(
@@ -49,7 +48,7 @@ def get_target_box_mass_density(
         Lx = Ly = Lz = _calculate_box_length(density=density, mass=mass)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
-        #add check for constraint in nm, convert to nm, raise warning
+        # add check for constraint in nm, convert to nm, raise warning
         constraints = np.array([x_constraint, y_constraint, z_constraint])
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(density=density, mass=mass, fixed_L=fixed_L)
