@@ -31,7 +31,12 @@ def get_target_box_mass_density(
         Fixes the box length (nm) along the y axis.
     z_constraint : float, optional, default=None
         Fixes the box length (nm) along the z axis.
+
+    Returns
+    #be specific about the units of the returned box
     """
+    # are kwargs unyt quantities?
+    # convert unyt quantities into standard metric for box calculation
     required_units = u.Unit("kg") / u.Unit("m**3")
     if density.units.dimensions != required_units.dimensions:
         raise ValueError(
@@ -41,13 +46,16 @@ def get_target_box_mass_density(
 
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, mass=mass)
+        target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
+        # add check for constraint in nm, convert to nm, raise warning
         constraints = np.array([x_constraint, y_constraint, z_constraint])
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(density=density, mass=mass, fixed_L=fixed_L)
         constraints[np.equal(constraints, None).nonzero()] = L
         Lx, Ly, Lz = constraints
-    return np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
+        target_box = np.array([Lx, Ly, Lz]) * u.Unit(L.units)
+    return target_box
 
 
 def get_target_box_number_density(
@@ -122,22 +130,23 @@ def _calculate_box_length(density, mass=None, n_beads=None, fixed_L=None):
         Box edge length
     """
     # Check units of density
-    mass_density = u.Unit("kg") / u.Unit("m**3")
-    number_density = u.Unit("m**-3")
+    # add check for mass and fixed_L units
+    mass_density = u.Unit("g") / u.Unit("cm**3")
+    number_density = u.Unit("nm**-3")
     if density.units.dimensions == mass_density.dimensions:
         if not mass:
             raise ValueError(
                 f"The given density has units of {mass_density.dimensions} "
                 "but the mass is not given."
             )
-        vol = mass / density
+        vol = (mass / density).to("nm**3")
     elif density.units.dimensions == number_density.dimensions:
         if not n_beads:
             raise ValueError(
                 f"The given density has units of {number_density.dimensions} "
                 "but the number of beads is not given."
             )
-        vol = n_beads / density
+        vol = (n_beads / density).to("nm**3")
     else:
         raise ValueError(
             f"Density units of {density.units.dimensions} were given. "
