@@ -1024,7 +1024,7 @@ class DPD(BaseHOOMDForcefield):
         self.gamma = gamma
         self.kT = kT
         self.r_cut = r_cut
-	self.bead_name = bead_name
+	    self.bead_name = bead_name
         self.angle_k = angle_k
         self.angle_theta0 = angle_theta0
         self.bond_k = bond_k
