@@ -34,11 +34,11 @@ def get_target_box_mass_density(
         Fixes the box length (nm) along the z axis.
 
     Returns
-    #be specific about the units of the returned box
+    -------
+    target_box : unyt array
+        Array of box lengths in nm
     """
-    #are kwargs unyt quantities?
-    #convert unyt quantities into standard metric for box calculation
-    required_units = u.Unit("kg") / u.Unit("m**3")
+    required_density_units = u.Unit("g") / u.Unit("cm**3")
     if density.units.dimensions != required_units.dimensions:
         raise ValueError(
             f"The density given has units of {density.units.dimensions} "
@@ -49,7 +49,6 @@ def get_target_box_mass_density(
         Lx = Ly = Lz = _calculate_box_length(density=density, mass=mass)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
-        #add check for constraint in nm, convert to nm, raise warning
         constraints = np.array([x_constraint, y_constraint, z_constraint])
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(density=density, mass=mass, fixed_L=fixed_L)
@@ -85,8 +84,13 @@ def get_target_box_number_density(
         Fixes the box length (nm) along the y axis.
     z_constraint : float, optional, default=None
         Fixes the box length (nm) along the z axis.
+
+    Returns
+    -------
+    target_box : unyt array
+        Array of box lengths in nm
     """
-    required_units = u.Unit("m**-3")
+    required_units = u.Unit("nm**-3")
     if density.units.dimensions != required_units.dimensions:
         raise ValueError(
             f"The density given has units of {density.units.dimensions} "
@@ -94,6 +98,7 @@ def get_target_box_number_density(
         )
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, n_beads=n_beads)
+        target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
         constraints = np.array([x_constraint, y_constraint, z_constraint])
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
@@ -102,7 +107,8 @@ def get_target_box_number_density(
         )
         constraints[np.equal(constraints, None).nonzero()] = L
         Lx, Ly, Lz = constraints
-    return np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
+        target_box = np.array([Lx, Ly, Lz]) * u.Unit(L.units)
+    return target_box
 
 
 def _calculate_box_length(density, mass=None, n_beads=None, fixed_L=None):
@@ -128,10 +134,8 @@ def _calculate_box_length(density, mass=None, n_beads=None, fixed_L=None):
     Returns
     -------
     L : float
-        Box edge length
+        Box edge length in nm
     """
-    # Check units of density
-    # add check for mass and fixed_L units
     mass_density = u.Unit("g") / u.Unit("cm**3")
     number_density = u.Unit("nm**-3")
     if density.units.dimensions == mass_density.dimensions:
