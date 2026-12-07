@@ -1,6 +1,5 @@
 import numpy as np
 import unyt as u
-import warnings
 
 """utils.py
    utility methods for flowerMD.
