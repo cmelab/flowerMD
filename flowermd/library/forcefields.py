@@ -1012,7 +1012,7 @@ class DPD(BaseHOOMDForcefield):
         gamma,
         kT,
         r_cut,
-	bead_name="_A",
+	    bead_name="_A",
         bond_k=100,
         bond_r0=1.0,
         angle_k=None,
