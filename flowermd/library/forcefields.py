@@ -1029,9 +1029,9 @@ class DPD(BaseHOOMDForcefield):
         self.angle_theta0 = angle_theta0
         self.bond_k = bond_k
         self.bond_r0 = bond_r0
-	    self.pair = (self.bead_name, self.bead_name)
-	    self.bond_type = f"{self.bead_name}-{self.bead_name}"
-	    self.angle_type = f"{self.bead_name}-{self.bead_name}-{self.bead_name}"
+	    self.pair = (self.bead_name, self.bead_name),
+	    self.bond_type = f"{self.bead_name}-{self.bead_name}",
+	    self.angle_type = f"{self.bead_name}-{self.bead_name}-{self.bead_name}",
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
         hoomd_forces = self._create_forcefield()
