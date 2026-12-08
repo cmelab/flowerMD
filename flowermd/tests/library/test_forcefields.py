@@ -143,7 +143,15 @@ class TestForceFields:
 
     def test_DPD_angle(self):
         ff = DPD(
-            A=2000, gamma=1000, kT=1.0, r_cut=1.05, bond_k=2000, bond_r0=1.0, angle_k=20, angle_theta0=2.0, bead_name="_C"
+            A=2000,
+            gamma=1000,
+            kT=1.0,
+            r_cut=1.05,
+            bond_k=2000,
+            bond_r0=1.0,
+            angle_k=20,
+            angle_theta0=2.0,
+            bead_name="_C",
         )
 
         assert isinstance(ff.hoomd_forces[0], hoomd.md.pair.pair.DPD)
