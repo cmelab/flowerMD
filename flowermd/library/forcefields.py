@@ -126,7 +126,7 @@ class UFF_DPD(BaseAllAtomDPDForcefield):
     """
 
     def __init__(self, system, file_path="uff_dpd.xml", **kwargs):
-        super(UFF_DPD, self).__init__(system, file_path, **kwargs)
+        super().__init__(system, file_path, **kwargs)
         self.description = "All-atom DPD forcefield with UFF bonded terms."
 
     def _terms(self, mol):
@@ -210,7 +210,7 @@ class XML_DPD(BaseAllAtomDPDForcefield):
 
     def __init__(self, system, force_field, file_path="xml_dpd.xml", **kwargs):
         self.force_field = getattr(force_field, "gmso_ff", force_field)
-        super(XML_DPD, self).__init__(system, file_path, **kwargs)
+        super().__init__(system, file_path, **kwargs)
         self.description = "All-atom DPD forcefield with XML bonded terms."
 
     def _terms(self, mol):
