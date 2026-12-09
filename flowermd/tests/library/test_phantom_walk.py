@@ -7,10 +7,13 @@ import unyt as u
 from flowermd.base import Polymer, Simulation
 from flowermd.library import (
     DPD,
+    OPLS_AA,
     PPS,
     UFF_DPD,
+    XML_DPD,
     AtomisticRandomWalk,
     LJChain,
+    OpenFF_DPD,
     PhantomWalk,
     PolyEthylene,
     RandomWalk,
@@ -108,7 +111,7 @@ class TestPhantomWalkSimulation(BaseTest):
 
 
 class TestAllAtomPhantomWalk(BaseTest):
-    def sim(self, n_steps_dpd=1000, chains=None, **kwargs):
+    def sim(self, n_steps_dpd=1000, chains=None, ff_factory=UFF_DPD, **kwargs):
         system = AtomisticRandomWalk(
             chains or PolyEthylene(lengths=10, num_mols=12),
             density=0.85,
@@ -116,7 +119,7 @@ class TestAllAtomPhantomWalk(BaseTest):
             torsion_sampler=UniformTorsion(),
             **kwargs,
         )
-        ff = UFF_DPD(system)
+        ff = ff_factory(system)
         system.apply_forcefield(r_cut=0.35, force_field=ff, kT=4.184)
         sim = PhantomWalk(
             system.hoomd_snapshot,
@@ -169,6 +172,26 @@ class TestAllAtomPhantomWalk(BaseTest):
         record = self.run(sim, check_ring_piercing=False)
         assert "stereochemistry" not in record
         assert "ring_piercings" not in record
+
+    @pytest.mark.parametrize(
+        "ff_factory",
+        [
+            pytest.param(OpenFF_DPD, id="OpenFF_DPD"),
+            pytest.param(
+                lambda system: XML_DPD(system, force_field=OPLS_AA()),
+                id="XML_DPD",
+            ),
+        ],
+    )
+    def test_protect_stereo_all_dpd_forcefields(self, ff_factory):
+        sim = self.sim(chains=self.styrene(), ff_factory=ff_factory)
+        assert any(isinstance(f, StereoRestraint) for f in sim.forces)
+        record = self.run(sim)
+        assert record["stereochemistry"] == {
+            "n_centers": 16,
+            "inverted": 0,
+            "near_planar": 0,
+        }
 
     def test_no_centers(self):
         record = self.run(self.sim())  # polyethylene: nothing to restrain
