@@ -988,7 +988,7 @@ class DPD(BaseHOOMDForcefield):
     r_cut : float, required
         Cut off radius for pair interactions
     bead_name : string, default _A
-    Name of bead participating in harmonic bond used in 
+    Name of bead participating in harmonic bond used in
     and angle forces
     bond_k : float, default 100
         Spring constant in harmonic bond.
