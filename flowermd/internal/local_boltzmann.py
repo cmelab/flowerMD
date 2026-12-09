@@ -107,8 +107,10 @@ class LocalBoltzmannSampler:
     r_min : float or None, default 0.30
         Closest allowed heavy-atom distance (nm); None for no check.
     max_restarts : int, default 500
-        Restarts per chain before giving up; a chain restarts only when every
-        angle at a bond would push a bond through a ring.
+        Restarts per chain before giving up if a junction returns no angle.
+        `LocalBoltzmannSampler` falls back to its least-bad cell instead of
+        restarting, including when every cell pierces a ring (left to the DPD
+        relaxation).
     relax : bool, default True
         Minimize each chain under the force field's bonded terms before
         sampling (`relax_bonded`), so that the placement uses the force
