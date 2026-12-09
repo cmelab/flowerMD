@@ -1,6 +1,5 @@
 import numpy as np
 import unyt as u
-import warnings
 
 """utils.py
    utility methods for flowerMD.
@@ -51,17 +50,21 @@ def get_target_box_mass_density(
             f"The mass given has units of {mass.units} but should "
             f"have units of mass (e.g. {required_mass_units})."
         )
-        
+
     density = density.to(required_density_units)
     mass = mass.to(required_mass_units)
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, mass=mass)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
-        constraints = np.array([
-            c if c is None else (c.to("nm") if isinstance(c, u.unyt_array) else c * u.nm)
-            for c in (x_constraint, y_constraint, z_constraint)
-        ])
+        constraints = np.array(
+            [
+                c
+                if c is None
+                else (c.to("nm") if isinstance(c, u.unyt_array) else c * u.nm)
+                for c in (x_constraint, y_constraint, z_constraint)
+            ]
+        )
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(density=density, mass=mass, fixed_L=fixed_L)
         constraints[np.equal(constraints, None).nonzero()] = L
@@ -109,21 +112,23 @@ def get_target_box_number_density(
             f"The density given has units of {density.units} but should "
             f"have units of {required_units}."
         )
-        
+
     density = density.to(required_units)
 
     if not isinstance(n_beads, int):
-        raise ValueError(
-            "Please set n_beads to an integer value."
-        )
+        raise ValueError("Please set n_beads to an integer value.")
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, n_beads=n_beads)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
-        constraints = np.array([
-            c if c is None else (c.to("nm") if isinstance(c, u.unyt_array) else c * u.nm)
-            for c in (x_constraint, y_constraint, z_constraint)
-        ])
+        constraints = np.array(
+            [
+                c
+                if c is None
+                else (c.to("nm") if isinstance(c, u.unyt_array) else c * u.nm)
+                for c in (x_constraint, y_constraint, z_constraint)
+            ]
+        )
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(
             density=density, n_beads=n_beads, fixed_L=fixed_L

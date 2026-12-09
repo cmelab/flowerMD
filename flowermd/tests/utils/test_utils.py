@@ -51,7 +51,9 @@ class TestUtils:
     def test_target_box_mass_density(self):
         mass = u.unyt_quantity(4.0, u.g)
         density = u.unyt_quantity(0.5, u.g / u.cm**3)
-        target_box = (get_target_box_mass_density(density=density, mass=mass)).to("cm")
+        target_box = (
+            get_target_box_mass_density(density=density, mass=mass)
+        ).to("cm")
         assert target_box[0] == target_box[1] == target_box[2]
         assert np.allclose(target_box.value, np.array([2.0] * 3))
 
@@ -59,9 +61,11 @@ class TestUtils:
         mass = u.unyt_quantity(4.0, u.g)
         density = u.unyt_quantity(0.5, u.g / u.cm**3)
         cubic_box = get_target_box_mass_density(density=density, mass=mass)
-        tetragonal_box = (get_target_box_mass_density(
-            density=density, mass=mass, x_constraint=cubic_box[0] / 2
-        )).to("cm")
+        tetragonal_box = (
+            get_target_box_mass_density(
+                density=density, mass=mass, x_constraint=cubic_box[0] / 2
+            )
+        ).to("cm")
         assert tetragonal_box[1] == tetragonal_box[2]
         assert np.allclose(tetragonal_box[1].value, np.sqrt(8), atol=1e-5)
         assert tetragonal_box[0] == cubic_box[0] / 2
@@ -69,13 +73,17 @@ class TestUtils:
     def test_target_box_two_constraint_mass(self):
         mass = u.unyt_quantity(4.0, u.g)
         density = u.unyt_quantity(0.5, u.g / u.cm**3)
-        cubic_box = (get_target_box_mass_density(density=density, mass=mass)).to("cm")
-        ortho_box = (get_target_box_mass_density(
-            density=density,
-            mass=mass,
-            x_constraint=cubic_box[0] / 2,
-            y_constraint=cubic_box[0] / 2,
-        )).to("cm")
+        cubic_box = (
+            get_target_box_mass_density(density=density, mass=mass)
+        ).to("cm")
+        ortho_box = (
+            get_target_box_mass_density(
+                density=density,
+                mass=mass,
+                x_constraint=cubic_box[0] / 2,
+                y_constraint=cubic_box[0] / 2,
+            )
+        ).to("cm")
         assert ortho_box[0] == ortho_box[1] != ortho_box[2]
         assert np.allclose(ortho_box[2].value, 8, atol=1e-5)
         assert ortho_box[0] == cubic_box[0] / 2
