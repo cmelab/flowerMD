@@ -1,5 +1,6 @@
 import numpy as np
 import unyt as u
+import warnings
 
 """utils.py
    utility methods for flowerMD.
@@ -21,9 +22,9 @@ def get_target_box_mass_density(
 
     Parameters
     ----------
-    density : float, or unyt.unyt_array, required
+    density : unyt.unyt_array, required
         The density used to calculate volume.
-    mass : float, or unyt.unyt_array, required
+    mass : unyt.unyt_array, required
         The mass used to calculate volume.
     x_constraint : float, optional, defualt=None
         Fixes the box length (nm) along the x axis.
@@ -37,18 +38,30 @@ def get_target_box_mass_density(
     target_box : unyt array
         Array of box lengths in nm
     """
-    required_density_units = u.Unit("g") / u.Unit("cm**3")
-    if density.units.dimensions != required_units.dimensions:
-        raise ValueError(
-            f"The density given has units of {density.units.dimensions} "
-            f"but should have units of {required_units.dimensions}."
-        )
+    required_density_units = u.Unit("g/cm**3")
+    required_mass_units = u.Unit("g")
 
+    if density.units.dimensions != required_density_units.dimensions:
+        raise ValueError(
+            f"The density given has units of {density.units} but should "
+            f"have units of mass/length**3 (e.g. {required_density_units})."
+        )
+    if mass.units.dimensions != required_mass_units.dimensions:
+        raise ValueError(
+            f"The mass given has units of {mass.units} but should "
+            f"have units of mass (e.g. {required_mass_units})."
+        )
+        
+    density = density.to(required_density_units)
+    mass = mass.to(required_mass_units)
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, mass=mass)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
-        constraints = np.array([x_constraint, y_constraint, z_constraint])
+        constraints = np.array([
+            c if c is None else (c.to("nm") if isinstance(c, u.unyt_array) else c * u.nm)
+            for c in (x_constraint, y_constraint, z_constraint)
+        ])
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(density=density, mass=mass, fixed_L=fixed_L)
         constraints[np.equal(constraints, None).nonzero()] = L
@@ -73,7 +86,7 @@ def get_target_box_number_density(
 
     Parameters
     ----------
-    density : float, or unyt.unyt_array, required
+    density : unyt.unyt_array, required
         The density used to calculate volume.
     n_beads : int, required
         The number of beads used to calculate volume.
@@ -90,16 +103,27 @@ def get_target_box_number_density(
         Array of box lengths in nm
     """
     required_units = u.Unit("nm**-3")
+
     if density.units.dimensions != required_units.dimensions:
         raise ValueError(
-            f"The density given has units of {density.units.dimensions} "
-            f"but should have units of {required_units.dimensions}."
+            f"The density given has units of {density.units} but should "
+            f"have units of {required_units}."
+        )
+        
+    density = density.to(required_units)
+
+    if not isinstance(n_beads, int):
+        raise ValueError(
+            "Please set n_beads to an integer value."
         )
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, n_beads=n_beads)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)
     else:
-        constraints = np.array([x_constraint, y_constraint, z_constraint])
+        constraints = np.array([
+            c if c is None else (c.to("nm") if isinstance(c, u.unyt_array) else c * u.nm)
+            for c in (x_constraint, y_constraint, z_constraint)
+        ])
         fixed_L = constraints[np.not_equal(constraints, None).nonzero()]
         L = _calculate_box_length(
             density=density, n_beads=n_beads, fixed_L=fixed_L

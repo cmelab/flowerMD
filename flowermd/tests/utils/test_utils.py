@@ -51,17 +51,17 @@ class TestUtils:
     def test_target_box_mass_density(self):
         mass = u.unyt_quantity(4.0, u.g)
         density = u.unyt_quantity(0.5, u.g / u.cm**3)
-        target_box = get_target_box_mass_density(density=density, mass=mass)
+        target_box = (get_target_box_mass_density(density=density, mass=mass)).to("cm")
         assert target_box[0] == target_box[1] == target_box[2]
-        assert np.array_equal(target_box, np.array([2] * 3) * u.cm)
+        assert np.allclose(target_box.value, np.array([2.0] * 3))
 
     def test_target_box_one_constraint_mass(self):
         mass = u.unyt_quantity(4.0, u.g)
         density = u.unyt_quantity(0.5, u.g / u.cm**3)
         cubic_box = get_target_box_mass_density(density=density, mass=mass)
-        tetragonal_box = get_target_box_mass_density(
+        tetragonal_box = (get_target_box_mass_density(
             density=density, mass=mass, x_constraint=cubic_box[0] / 2
-        )
+        )).to("cm")
         assert tetragonal_box[1] == tetragonal_box[2]
         assert np.allclose(tetragonal_box[1].value, np.sqrt(8), atol=1e-5)
         assert tetragonal_box[0] == cubic_box[0] / 2
@@ -69,13 +69,13 @@ class TestUtils:
     def test_target_box_two_constraint_mass(self):
         mass = u.unyt_quantity(4.0, u.g)
         density = u.unyt_quantity(0.5, u.g / u.cm**3)
-        cubic_box = get_target_box_mass_density(density=density, mass=mass)
-        ortho_box = get_target_box_mass_density(
+        cubic_box = (get_target_box_mass_density(density=density, mass=mass)).to("cm")
+        ortho_box = (get_target_box_mass_density(
             density=density,
             mass=mass,
             x_constraint=cubic_box[0] / 2,
             y_constraint=cubic_box[0] / 2,
-        )
+        )).to("cm")
         assert ortho_box[0] == ortho_box[1] != ortho_box[2]
         assert np.allclose(ortho_box[2].value, 8, atol=1e-5)
         assert ortho_box[0] == cubic_box[0] / 2
@@ -149,7 +149,7 @@ class TestUtils:
         )
         assert box_length == 4.0 * u.cm
 
-    def test_mass_density_x_constraint():
+    def test_mass_density_x_constraint(self):
         mass = 6000 * u.amu
         density = 1.2 * u.g / u.cm**3
         volume = (mass / density).to("nm**3").value  # ~8.3027 nm^3
@@ -160,7 +160,7 @@ class TestUtils:
         assert np.isclose(np.prod(L), volume)
     
     
-    def test_mass_density_x_y_constraints():
+    def test_mass_density_x_y_constraints(self):
         mass = 6000 * u.amu
         density = 1.2 * u.g / u.cm**3
         volume = (mass / density).to("nm**3").value
@@ -173,7 +173,7 @@ class TestUtils:
         assert np.isclose(np.prod(L), volume)
     
     
-    def test_mass_density_z_constraint():
+    def test_mass_density_z_constraint(self):
         mass = 6000 * u.amu
         density = 1.2 * u.g / u.cm**3
         volume = (mass / density).to("nm**3").value
@@ -184,7 +184,7 @@ class TestUtils:
         assert np.isclose(np.prod(L), volume)
     
     
-    def test_number_density_no_constraints_cubic():
+    def test_number_density_no_constraints_cubic(self):
         density = 0.8 * u.nm**-3
         n_beads = 1000
     
@@ -194,7 +194,7 @@ class TestUtils:
         assert np.isclose(L[0], (n_beads / 0.8) ** (1 / 3))
     
     
-    def test_number_density_x_constraint():
+    def test_number_density_x_constraint(self):
         density = 0.8 * u.nm**-3
         n_beads = 1000
     
