@@ -158,7 +158,7 @@ class TestMolecule(BaseTest):
         beadspring_ff = BeadSpring(
             r_cut=2.5,
             beads={
-                "A": dict(epsilon=1.0, sigma=1.0),
+                "A": {"epsilon": 1.0, "sigma": 1.0},
             },
         )
         cg_molecule = Molecule(

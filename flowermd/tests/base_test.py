@@ -60,39 +60,39 @@ class BaseTest:
         cell = hoomd.md.nlist.Cell(buffer=0.4)
         lj = hoomd.md.pair.LJ(nlist=cell)
         if invalid_pair:
-            lj.params[("C", "N")] = dict(epsilon=0.35, sigma=0.29)
+            lj.params[("C", "N")] = {"epsilon": 0.35, "sigma": 0.29}
             lj.r_cut[("C", "N")] = 2.5
         else:
-            lj.params[("C", "C")] = dict(epsilon=0.35, sigma=0.29)
+            lj.params[("C", "C")] = {"epsilon": 0.35, "sigma": 0.29}
             lj.r_cut[("C", "C")] = 2.5
         if include_hydrogen:
-            lj.params[("C", "H")] = dict(epsilon=0.35, sigma=0.29)
+            lj.params[("C", "H")] = {"epsilon": 0.35, "sigma": 0.29}
             lj.r_cut[("C", "H")] = 2.5
-            lj.params[("H", "H")] = dict(epsilon=0.35, sigma=0.65)
+            lj.params[("H", "H")] = {"epsilon": 0.35, "sigma": 0.65}
             lj.r_cut[("H", "H")] = 2.5
 
         return lj
 
     def benzene_hoomd_bond(self, include_hydrogen=True):
         bond = hoomd.md.bond.Harmonic()
-        bond.params["C-C"] = dict(k=3.0, r0=2.38)
+        bond.params["C-C"] = {"k": 3.0, "r0": 2.38}
         if include_hydrogen:
-            bond.params["C-H"] = dict(k=3.0, r0=2.38)
+            bond.params["C-H"] = {"k": 3.0, "r0": 2.38}
         return bond
 
     def benzene_hoomd_angle(self, include_hydrogen=True):
         angle = hoomd.md.angle.Harmonic()
-        angle.params["C-C-C"] = dict(k=3.0, t0=0.7851)
+        angle.params["C-C-C"] = {"k": 3.0, "t0": 0.7851}
         if include_hydrogen:
-            angle.params["C-C-H"] = dict(k=3.0, t0=0.7851)
+            angle.params["C-C-H"] = {"k": 3.0, "t0": 0.7851}
         return angle
 
     def benzene_hoomd_dihedral(self, include_hydrogen=True):
         harmonic = hoomd.md.dihedral.Periodic()
-        harmonic.params["C-C-C-C"] = dict(k=3.0, d=0, n=1)
+        harmonic.params["C-C-C-C"] = {"k": 3.0, "d": 0, "n": 1}
         if include_hydrogen:
-            harmonic.params["C-C-C-H"] = dict(k=3.0, d=0, n=1)
-            harmonic.params["H-C-C-H"] = dict(k=3.0, d=-1, n=3, phi0=0)
+            harmonic.params["C-C-C-H"] = {"k": 3.0, "d": 0, "n": 1}
+            harmonic.params["H-C-C-H"] = {"k": 3.0, "d": -1, "n": 3, "phi0": 0}
         return harmonic
 
     @pytest.fixture()
@@ -264,7 +264,7 @@ class BaseTest:
         ff = BeadSpring(
             r_cut=2.5,
             beads={
-                "A": dict(epsilon=1.0, sigma=1.0),
+                "A": {"epsilon": 1.0, "sigma": 1.0},
             },
         )
         return ff.hoomd_forces

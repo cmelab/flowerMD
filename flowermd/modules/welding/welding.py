@@ -196,7 +196,7 @@ class SlabSimulation(Simulation):
         wall_epsilon=1.0,
         wall_r_cut=2.5,
         wall_r_extrap=0,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -206,7 +206,7 @@ class SlabSimulation(Simulation):
         log_file_name="log.txt",
         thermostat=HOOMDThermostats.MTTK,
     ):
-        super(SlabSimulation, self).__init__(
+        super().__init__(
             initial_state=initial_state,
             forcefield=forcefield,
             reference_values=reference_values,
@@ -245,7 +245,7 @@ class WeldSimulation(Simulation):
         wall_epsilon=1.0,
         wall_r_cut=2.5,
         wall_r_extrap=0,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -255,7 +255,7 @@ class WeldSimulation(Simulation):
         log_file_name="sim_data.txt",
         thermostat=HOOMDThermostats.MTTK,
     ):
-        super(WeldSimulation, self).__init__(
+        super().__init__(
             initial_state=initial_state,
             forcefield=forcefield,
             reference_values=reference_values,

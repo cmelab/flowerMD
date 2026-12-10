@@ -61,7 +61,7 @@ def add_void_particles(
         (init_orientation, np.array([1, 0, 0, 0])), axis=None
     )
     # Updated LJ params
-    lj = [i for i in forcefield if isinstance(i, hoomd.md.pair.LJ)][0]
+    lj = next(i for i in forcefield if isinstance(i, hoomd.md.pair.LJ))
     for ptype in snapshot.particles.types:
         lj.params[(ptype, "VOID")] = {
             "sigma": void_diameter,

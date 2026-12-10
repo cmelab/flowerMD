@@ -141,13 +141,13 @@ def protect_stereochemistry(system, k=125520.0, planar_tolerance=0.05):
     for force in system.hoomd_forcefield:
         if isinstance(force, hoomd.md.dihedral.Periodic):
             for name in set(names):  # each force must cover every type
-                force.params[name] = dict(k=0.0, d=1, n=1, phi0=0.0)
+                force.params[name] = {"k": 0.0, "d": 1, "n": 1, "phi0": 0.0}
     for name in types:
         if name.startswith(PREFIX):
             phi = np.radians(int(name[len(PREFIX) :]))
-            restraint.params[name] = dict(k=k, d=-1, n=1, phi0=phi)
+            restraint.params[name] = {"k": k, "d": -1, "n": 1, "phi0": phi}
         else:
-            restraint.params[name] = dict(k=0.0, d=1, n=1, phi0=0.0)
+            restraint.params[name] = {"k": 0.0, "d": 1, "n": 1, "phi0": 0.0}
     system.hoomd_forcefield.append(restraint)
     return reference
 
