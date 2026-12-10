@@ -9,10 +9,10 @@ import numpy as np
 import unyt as u
 from scipy.spatial.distance import pdist
 
+from flowermd.base.forcefield import BaseAllAtomDPDForcefield
 from flowermd.base.system import System
 from flowermd.internal.local_boltzmann import LocalBoltzmannSampler
 from flowermd.internal.placement import random_chain_conformation
-from flowermd.library.forcefields import UFF_DPD
 from flowermd.utils import (
     get_target_box_mass_density,
     get_target_box_number_density,
@@ -195,8 +195,9 @@ class AtomisticRandomWalk(RandomWalk):
         macOS). Each chain has its own random stream, so a seed gives the
         same system with any number of workers.
     protect_stereo : bool, default True
-        When `apply_forcefield` applies `flowermd.library.UFF_DPD` or
-        `flowermd.library.OpenFF_DPD`, restrain every stereocenter with
+        When `apply_forcefield` applies a
+        `flowermd.base.BaseAllAtomDPDForcefield` (`UFF_DPD`, `OpenFF_DPD`,
+        or `XML_DPD`), restrain every stereocenter with
         `flowermd.utils.protect_stereochemistry`, so that DPD does not
         invert it.
     **kwargs
@@ -231,8 +232,10 @@ class AtomisticRandomWalk(RandomWalk):
         `protect_stereo`.
         """
         super().apply_forcefield(r_cut=r_cut, force_field=force_field, **kwargs)
-        if self.protect_stereo and isinstance(force_field, UFF_DPD):
-            protect_stereochemistry(self)  # OpenFF_DPD is a UFF_DPD too
+        if self.protect_stereo and isinstance(
+            force_field, BaseAllAtomDPDForcefield
+        ):
+            protect_stereochemistry(self)
 
     def _create_hoomd_snapshot(self):
         """`System`'s snapshot, wrapped into the box with image flags.

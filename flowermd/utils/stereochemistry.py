@@ -44,8 +44,8 @@ def protect_stereochemistry(system, k=125520.0, planar_tolerance=0.05):
     """Record stereocenters and add a restraint that keeps their handedness.
 
     Call after `System.apply_forcefield`; `flowermd.library.AtomisticRandomWalk`
-    calls it when it applies `flowermd.library.UFF_DPD` or
-    `flowermd.library.OpenFF_DPD`. Each center's four substituents
+    calls it when it applies a `flowermd.base.BaseAllAtomDPDForcefield`
+    (`UFF_DPD`, `OpenFF_DPD`, or `XML_DPD`). Each center's four substituents
     get a dihedral ``U = k/2 [1 - cos(phi - phi0)]`` with phi0 from the
     current geometry (rounded to 1 degree to bound the number of types).
     The restraint is its own periodic dihedral force, a `StereoRestraint`
