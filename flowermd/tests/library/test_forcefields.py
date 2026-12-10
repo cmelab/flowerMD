@@ -147,6 +147,40 @@ class TestForceFields:
             assert ff.hoomd_forces[1].params[param]["r0"] == 1.0
             assert ff.hoomd_forces[1].params[param]["k"] == 2000
 
+    def test_DPD_angle(self):
+        ff = DPD(
+            A=2000,
+            gamma=1000,
+            kT=1.0,
+            r_cut=1.05,
+            bond_k=2000,
+            bond_r0=1.0,
+            angle_k=20,
+            angle_theta0=2.0,
+            bead_name="_C",
+        )
+
+        assert isinstance(ff.hoomd_forces[0], hoomd.md.pair.pair.DPD)
+        assert isinstance(ff.hoomd_forces[1], hoomd.md.bond.Harmonic)
+
+        pair_types = [("_C", "_C")]
+        for param in ff.hoomd_forces[0].params:
+            assert param in pair_types
+            if param == ("_C", "_C"):
+                assert ff.hoomd_forces[0].params[param]["A"] == 2000
+
+        bond_types = [("_C-_C")]
+        for param in ff.hoomd_forces[1].params:
+            assert param in bond_types
+            assert ff.hoomd_forces[1].params[param]["r0"] == 1.0
+            assert ff.hoomd_forces[1].params[param]["k"] == 2000
+
+        angle_types = [("_C-_C-_C")]
+        for param in ff.hoomd_forces[2].params:
+            assert param in angle_types
+            assert ff.hoomd_forces[2].params[param]["t0"] == 2.0
+            assert ff.hoomd_forces[2].params[param]["k"] == 20
+
     def test_ellipsoid_ff(self):
         ellipsoid_ff = EllipsoidForcefield(
             epsilon=1.0,

@@ -568,10 +568,138 @@ class TestLeastBad:
         )
         assert np.all(np.isfinite(x))
 
+    def test_reject_ring_piercing_deterministic(self):
+        # Deterministic geometry with no RDKit or force-field dependence:
+        # a 6-atom planar ring in the xy-plane centered at (0.20, 0, 0) and a
+        # rotatable bond a-b along the x-axis. Turning a-b swings a moved bond
+        # c-d through the ring near angle=0 and clear of it near angle=pi.
+        from flowermd.internal.local_boltzmann import Step, _pierces_ring
+
+        theta = np.linspace(0, 2 * np.pi, 6, endpoint=False)
+        ring_xyz = np.column_stack(
+            [0.20 + 0.14 * np.cos(theta), 0.14 * np.sin(theta), np.zeros(6)]
+        )
+        # Atoms: 0..5 = ring, 6 = a, 7 = b, 8 = c (moved), 9 = d (moved)
+        placed = np.full((10, 3), np.nan)
+        placed[:6] = ring_xyz
+        placed[6] = [-0.15, 0.0, 0.0]
+        placed[7] = [0.0, 0.0, 0.0]
+
+        ring_bonds = [(i, (i + 1) % 6) for i in range(6)]
+        bonds = np.array(ring_bonds + [(6, 7), (7, 8), (8, 9)], dtype=int)
+        rings = np.full((1, 8), -1, dtype=int)
+        rings[0, :6] = np.arange(6)
+        triangles = np.array([(0, i, (i - 1) % 6) for i in range(6)], dtype=int)
+        terms = {
+            "rings": rings,
+            "bond_array": bonds,
+            "triangles": triangles,
+        }
+        # Torsion energy strongly favors angle=0 (where c-d pierces the ring).
+        step = Step(
+            a=6,
+            b=7,
+            moved=np.array([8, 9], dtype=int),
+            torsion_i=np.array([0], dtype=int),
+            torsion_l=np.array([0], dtype=int),
+            torsion_k=np.array([20.0]),
+            torsion_n=np.array([1.0]),
+            torsion_phase=np.array([np.pi]),
+            pair_moved=np.array([], dtype=int),
+            pair_placed=np.array([], dtype=int),
+            pair_sigma2=np.array([], dtype=float),
+            pair_eps=np.array([], dtype=float),
+            heavy_moved=np.array([0, 1], dtype=int),
+            nearby=np.array([0], dtype=int),
+            skip=(np.array([], dtype=int), np.array([], dtype=int)),
+            moved_bonds=np.array([8], dtype=int),  # bond (8, 9)
+            moved_triangles=np.array([], dtype=int),
+        )
+
+        def propose(angles):
+            # At angle=0, c=(0.20, 0, -0.10) and d=(0.20, 0, +0.10) pierce
+            # the ring center; rotating by angle swings them in the xy-plane.
+            x = np.empty((len(angles), 2, 3))
+            x[:, 0, 0] = 0.20 * np.cos(angles)
+            x[:, 0, 1] = 0.20 * np.sin(angles)
+            x[:, 0, 2] = -0.10
+            x[:, 1, 0] = 0.20 * np.cos(angles)
+            x[:, 1, 1] = 0.20 * np.sin(angles)
+            x[:, 1, 2] = 0.10
+            return x
+
+        n_grid = 72
+        width = 2 * np.pi / n_grid
+        cells = propose((np.arange(n_grid) + 0.5) * width)
+        pierces = _pierces_ring(step, terms, placed, cells)
+        assert pierces.any() and not pierces.all()
+
+        sampler = LocalBoltzmannSampler(
+            n_grid=n_grid, r_min=0.0, reject_ring_piercing=True
+        )
+        sampler.accepted.append([])
+        rng = np.random.default_rng(0)
+        for _ in range(30):
+            angle = sampler._choose(
+                [step], terms, 0, placed, propose, rng, least_bad=False
+            )
+            assert angle is not None
+            assert not _pierces_ring(
+                step, terms, placed, propose(np.array([angle]))
+            )[0]
+
+        # Even when r_min forces least_bad=True, piercing cells are avoided
+        # because non-piercing cells exist.
+        strict_sampler = LocalBoltzmannSampler(
+            n_grid=n_grid, r_min=10.0, reject_ring_piercing=True
+        )
+        strict_sampler.accepted.append([])
+        for _ in range(30):
+            angle = strict_sampler._choose(
+                [step], terms, 0, placed, propose, rng, least_bad=True
+            )
+            assert angle is not None
+            assert not _pierces_ring(
+                step, terms, placed, propose(np.array([angle]))
+            )[0]
+
+        # With reject_ring_piercing=False, the favorable piercing region is
+        # allowed and gets drawn.
+        off_sampler = LocalBoltzmannSampler(
+            n_grid=n_grid, r_min=0.0, reject_ring_piercing=False
+        )
+        off_sampler.accepted.append([])
+        drawn = [
+            off_sampler._choose(
+                [step], terms, 0, placed, propose, rng, least_bad=False
+            )
+            for _ in range(30)
+        ]
+        assert _pierces_ring(
+            step, terms, placed, propose(np.array(drawn))
+        ).any()
+
     def test_no_pierced_rings(self):
         ps = "C" + "C(c1ccccc1)C" * 12 + "C"
         chain = Molecule(num_mols=1, smiles=ps).molecules[0]
         sampler = LocalBoltzmannSampler(clash_window=4)
+        orig_choose = sampler._choose
+        unavoidable = []
+
+        def tracked_choose(
+            steps, terms, index, placed, propose, rng, least_bad=False
+        ):
+            if least_bad:
+                step = steps[index]
+                width = 2 * np.pi / sampler.n_grid
+                cells = propose((np.arange(sampler.n_grid) + 0.5) * width)
+                if sampler._pierces(step, terms, placed, cells).all():
+                    unavoidable.append(index)
+            return orig_choose(
+                steps, terms, index, placed, propose, rng, least_bad=least_bad
+            )
+
+        sampler._choose = tracked_choose
         index = {p: i for i, p in enumerate(chain.particles())}
         frame = gsd.hoomd.Frame()
         frame.particles.N = chain.n_particles
@@ -579,8 +707,13 @@ class TestLeastBad:
         frame.bonds.group = [(index[a], index[b]) for a, b in chain.bonds()]
         frame.bonds.N = len(frame.bonds.group)
         rng = np.random.default_rng(0)
+        clean_trials = 0
         for _ in range(5):
+            unavoidable.clear()
             frame.particles.position = random_chain_conformation(
                 chain, np.zeros(3), rng, sampler
             )
-            assert find_ring_piercings(frame) == []
+            if not unavoidable:
+                clean_trials += 1
+                assert find_ring_piercings(frame) == []
+        assert clean_trials > 0

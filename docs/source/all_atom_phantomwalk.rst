@@ -45,11 +45,13 @@ The steps:
    ``clash_window`` (12) bonds apart: overlaps between distant parts of a
    chain, like those between chains, are left for DPD to resolve, as a
    melt screens excluded volume. A torsion that would push a bond of the
-   chain through one of its rings (ring piercing) is rejected, since
-   relaxation rarely undoes it (``reject_ring_piercing=False`` leaves
-   piercings to DPD and places chains about 2.5 times faster). At a dead end the bond takes the least bad
-   torsion (the grid angle whose closest contact is farthest), so every
-   chain is placed, in time linear in its length. Crowded chains (methacrylates,
+   chain through one of its rings (ring piercing) is rejected whenever a
+   non-piercing grid angle exists (``reject_ring_piercing=False`` skips the
+   check, places chains about 2.5 times faster, and leaves all piercings to
+   DPD). At a dead end, the bond takes the least bad torsion (the grid angle
+   whose closest contact is farthest among non-piercing angles, or among all
+   angles if every angle pierces a ring, leaving that piercing for DPD
+   relaxation), so every chain is placed in time linear in its length. Crowded chains (methacrylates,
    polyisobutylene, poly(alpha-methylstyrene), PTFE) are placed this way
    with one to three such contacts per repeat unit, some closer than
    0.1 nm, and `AtomisticRandomWalk` warns once with their number; DPD,

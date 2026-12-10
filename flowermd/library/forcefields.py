@@ -974,6 +974,8 @@ class DPD(BaseHOOMDForcefield):
         Temperature used in pair-wise drag force
     r_cut : float, required
         Cut off radius for pair interactions
+    bead_name : string, default _A
+        Name of bead participating in pair interactions, harmonic bonds, and harmonic angles
     bond_k : float, default 100
         Spring constant in harmonic bond.
     bond_r0: float, deault 1.0
@@ -996,6 +998,7 @@ class DPD(BaseHOOMDForcefield):
         gamma,
         kT,
         r_cut,
+        bead_name="_A",
         bond_k=100,
         bond_r0=1.0,
         angle_k=None,
@@ -1007,10 +1010,14 @@ class DPD(BaseHOOMDForcefield):
         self.gamma = gamma
         self.kT = kT
         self.r_cut = r_cut
+        self.bead_name = bead_name
         self.angle_k = angle_k
         self.angle_theta0 = angle_theta0
         self.bond_k = bond_k
         self.bond_r0 = bond_r0
+        self.pair = (self.bead_name, self.bead_name)
+        self.bond_type = f"{self.bead_name}-{self.bead_name}"
+        self.angle_type = f"{self.bead_name}-{self.bead_name}-{self.bead_name}"
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
         hoomd_forces = self._create_forcefield()
