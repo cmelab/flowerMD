@@ -26,7 +26,7 @@ class Tensile(Simulation):
         forcefield,
         tensile_axis,
         fix_ratio=0.20,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -36,7 +36,7 @@ class Tensile(Simulation):
         log_file_name="log.txt",
         thermostat=HOOMDThermostats.MTTK,
     ):
-        super(Tensile, self).__init__(
+        super().__init__(
             initial_state=initial_state,
             forcefield=forcefield,
             reference_values=reference_values,

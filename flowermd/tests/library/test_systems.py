@@ -192,7 +192,7 @@ class TestAtomisticRandomWalk:
         chain = PolyEthylene(lengths=5, num_mols=1).molecules[0]
         units = repeat_units(chain)
         assert len(units) == 5
-        assert sorted(sum(units, [])) == list(range(chain.n_particles))
+        assert sorted(sum(units, [])) == list(range(chain.n_particles))  # noqa: RUF017
         index = {p: i for i, p in enumerate(chain.particles())}
         bonds = [(index[a], index[b]) for a, b in chain.bonds()]
         junctions = chain_junctions(units, bonds, chain.n_particles)

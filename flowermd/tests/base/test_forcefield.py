@@ -18,11 +18,11 @@ class TestBaseForcefield(BaseTest):
         assert base_xml_ff.gmso_ff is not None
 
     def test_base_xml_forcefield_invalid_name(self):
-        with pytest.raises(Exception):
+        with pytest.raises(Exception):  # noqa: B017
             BaseXMLForcefield(name="invalid_name")
 
     def test_base_xml_forcefield_invalid_files(self):
-        with pytest.raises(Exception):
+        with pytest.raises(Exception):  # noqa: B017
             BaseXMLForcefield(forcefield_files="invalid_files")
 
     def test_base_hoomd_forcefield(self):

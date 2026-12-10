@@ -90,9 +90,7 @@ class TestWelding(BaseTest):
             forcefield=polyethylene_system.hoomd_forcefield,
             log_write_freq=2000,
         )
-        assert any(
-            [isinstance(i, hoomd.md.external.wall.LJ) for i in sim.forces]
-        )
+        assert any(isinstance(i, hoomd.md.external.wall.LJ) for i in sim.forces)
         sim.run_NVT(kT=1.0, tau_kt=0.01, n_steps=500)
 
     def test_slab_sim_yaxis(self, polyethylene_system):
@@ -102,9 +100,7 @@ class TestWelding(BaseTest):
             interface_axis=(0, 1, 0),
             log_write_freq=2000,
         )
-        assert any(
-            [isinstance(i, hoomd.md.external.wall.LJ) for i in sim.forces]
-        )
+        assert any(isinstance(i, hoomd.md.external.wall.LJ) for i in sim.forces)
         sim.run_NVT(kT=1.0, tau_kt=0.01, n_steps=500)
 
     def test_slab_sim_zaxis(self, polyethylene_system):
@@ -114,9 +110,7 @@ class TestWelding(BaseTest):
             interface_axis=(0, 0, 1),
             log_write_freq=2000,
         )
-        assert any(
-            [isinstance(i, hoomd.md.external.wall.LJ) for i in sim.forces]
-        )
+        assert any(isinstance(i, hoomd.md.external.wall.LJ) for i in sim.forces)
         sim.run_NVT(kT=1.0, tau_kt=0.01, n_steps=500)
 
     def test_weld_sim(self, polyethylene_system):
@@ -151,7 +145,7 @@ class TestWelding(BaseTest):
             r_cut=0.4,
         )
         assert init_num_particles == void_snap.particles.N - 1
-        lj = [i for i in ff if isinstance(i, hoomd.md.pair.LJ)][0]
+        lj = next(i for i in ff if isinstance(i, hoomd.md.pair.LJ))
         for p_type in init_types:
             assert lj.params[(p_type, "VOID")]["sigma"] == 0.4
             assert lj.params[(p_type, "VOID")]["epsilon"] == 1

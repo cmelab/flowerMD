@@ -148,15 +148,6 @@ class TestUtils:
         )
         assert box_length == 2.0 * u.cm
 
-    def test_calculate_box_length_fixed_l_2d(self):
-        mass = u.unyt_quantity(12.0, u.g)
-        density = u.unyt_quantity(0.5, u.g / u.cm**3)
-        fixed_L = u.unyt_array([3.0, 2.0], u.cm)
-        box_length = _calculate_box_length(
-            mass=mass, density=density, fixed_L=fixed_L
-        )
-        assert box_length == 4.0 * u.cm
-
     def test_mass_density_x_constraint(self):
         mass = 6000 * u.amu
         density = 1.2 * u.g / u.cm**3
@@ -169,7 +160,7 @@ class TestUtils:
         assert np.allclose(L, [3.0, 1.6636, 1.6636], atol=1e-4)
         assert np.isclose(np.prod(L), volume)
 
-    def test_mass_density_x_y_constraints():
+    def test_mass_density_x_y_constraints(self):
         mass = 6000 * u.amu
         density = 1.2 * u.g / u.cm**3
         volume = (mass / density).to("nm**3").value
@@ -181,7 +172,7 @@ class TestUtils:
         assert np.allclose(L, [3.0, 2.0, 1.3838], atol=1e-4)
         assert np.isclose(np.prod(L), volume)
 
-    def test_mass_density_z_constraint():
+    def test_mass_density_z_constraint(self):
         mass = 6000 * u.amu
         density = 1.2 * u.g / u.cm**3
         volume = (mass / density).to("nm**3").value
@@ -193,7 +184,7 @@ class TestUtils:
         assert np.allclose(L, [1.6636, 1.6636, 3.0], atol=1e-4)
         assert np.isclose(np.prod(L), volume)
 
-    def test_number_density_no_constraints_cubic():
+    def test_number_density_no_constraints_cubic(self):
         density = 0.8 * u.nm**-3
         n_beads = 1000
 
@@ -202,7 +193,7 @@ class TestUtils:
         assert np.allclose(L, L[0])
         assert np.isclose(L[0], (n_beads / 0.8) ** (1 / 3))
 
-    def test_number_density_x_constraint():
+    def test_number_density_x_constraint(self):
         density = 0.8 * u.nm**-3
         n_beads = 1000
 

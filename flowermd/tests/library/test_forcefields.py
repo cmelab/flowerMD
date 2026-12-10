@@ -78,15 +78,18 @@ class TestForceFields:
         ff = BeadSpring(
             r_cut=2.5,
             beads={
-                "A": dict(epsilon=1.0, sigma=1.0),
-                "B": dict(epsilon=2.0, sigma=2.0),
+                "A": {"epsilon": 1.0, "sigma": 1.0},
+                "B": {"epsilon": 2.0, "sigma": 2.0},
             },
             bonds={
-                "A-A": dict(r0=1.1, k=300),
-                "A-B": dict(r0=1.1, k=300),
+                "A-A": {"r0": 1.1, "k": 300},
+                "A-B": {"r0": 1.1, "k": 300},
             },
-            angles={"A-A-A": dict(t0=2.0, k=200), "A-B-A": dict(t0=2.0, k=200)},
-            dihedrals={"A-A-A-A": dict(phi0=0.0, k=100, d=-1, n=1)},
+            angles={
+                "A-A-A": {"t0": 2.0, "k": 200},
+                "A-B-A": {"t0": 2.0, "k": 200},
+            },
+            dihedrals={"A-A-A-A": {"phi0": 0.0, "k": 100, "d": -1, "n": 1}},
         )
 
         assert isinstance(ff.hoomd_forces[0], hoomd.md.pair.pair.LJ)
@@ -438,7 +441,7 @@ class TestAllAtomDPD(BaseTest):
         bonds = self.force(system, hoomd.md.bond.Harmonic).params
         gmso_ff = OPLS_AA_PPS().gmso_ff
         k = gmso_ff.bond_types["HA~CA"].parameters["k"].to_value("kJ/mol/nm**2")
-        cs = [t for t in bonds.keys() if t.startswith("_C") and "_H" in t]
+        cs = [t for t in bonds if t.startswith("_C") and "_H" in t]
         assert cs and all(np.isclose(bonds[t]["k"], k) for t in cs)
 
     def test_base_is_abstract(self):

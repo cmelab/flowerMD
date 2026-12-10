@@ -116,7 +116,7 @@ def get_target_box_number_density(
     density = density.to(required_units)
 
     if not isinstance(n_beads, int):
-        raise ValueError("Please set n_beads to an integer value.")
+        raise TypeError("Please set n_beads to an integer value.")
     if not any([x_constraint, y_constraint, z_constraint]):
         Lx = Ly = Lz = _calculate_box_length(density=density, n_beads=n_beads)
         target_box = np.array([Lx, Ly, Lz]) * u.Unit(Lx.units)

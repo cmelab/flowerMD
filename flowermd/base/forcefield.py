@@ -121,15 +121,12 @@ class BaseAllAtomDPDForcefield(BaseXMLForcefield, ABC):
             epsilon_weighting=epsilon_weighting,
             pair_overrides=pair_overrides,
         )
-        super(BaseAllAtomDPDForcefield, self).__init__(
-            forcefield_files=file_path, gmso_xml=True
-        )
+        super().__init__(forcefield_files=file_path, gmso_xml=True)
         self.nlist_buffer = nlist_buffer
 
     @abstractmethod
     def _terms(self, mol):
         """Abstract method returning the terms of an RDKit molecule."""
-        pass
 
     def _checked_terms(self, mol):
         """`_terms` of `mol`, checked against the layout described above."""

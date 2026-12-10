@@ -24,9 +24,7 @@ class GAFF(BaseXMLForcefield):
     """General Amber forcefield class."""
 
     def __init__(self, forcefield_files=f"{FF_DIR}/gaff.xml", gmso_xml=False):
-        super(GAFF, self).__init__(
-            forcefield_files=forcefield_files, gmso_xml=gmso_xml
-        )
+        super().__init__(forcefield_files=forcefield_files, gmso_xml=gmso_xml)
         self.description = (
             "The General Amber Forcefield written in foyer XML format. "
             "The XML file was obtained from the antefoyer package: "
@@ -38,7 +36,7 @@ class OPLS_AA(BaseXMLForcefield):
     """OPLS All Atom forcefield class."""
 
     def __init__(self, name="oplsaa", gmso_xml=False):
-        super(OPLS_AA, self).__init__(name=name)
+        super().__init__(name=name)
         self.description = "opls-aa forcefield found in the Foyer package."
 
 
@@ -48,9 +46,7 @@ class OPLS_AA_PPS(BaseXMLForcefield):
     def __init__(
         self, forcefield_files=f"{FF_DIR}/pps_opls.xml", gmso_xml=False
     ):
-        super(OPLS_AA_PPS, self).__init__(
-            forcefield_files=forcefield_files, gmso_xml=gmso_xml
-        )
+        super().__init__(forcefield_files=forcefield_files, gmso_xml=gmso_xml)
         self.description = (
             "Based on flowermd.forcefields.OPLS_AA. "
             "Trimmed down to include only PPS parameters. "
@@ -68,9 +64,7 @@ class OPLS_AA_BENZENE(BaseXMLForcefield):
     def __init__(
         self, forcefield_files=f"{FF_DIR}/benzene_opls.xml", gmso_xml=False
     ):
-        super(OPLS_AA_BENZENE, self).__init__(
-            forcefield_files=forcefield_files, gmso_xml=gmso_xml
-        )
+        super().__init__(forcefield_files=forcefield_files, gmso_xml=gmso_xml)
         self.description = (
             "Based on flowermd.forcefields.OPLS_AA. "
             "Trimmed down to include only benzene parameters."
@@ -85,9 +79,7 @@ class OPLS_AA_DIMETHYLETHER(BaseXMLForcefield):
         forcefield_files=f"{FF_DIR}/dimethylether_opls.xml",
         gmso_xml=False,
     ):
-        super(OPLS_AA_DIMETHYLETHER, self).__init__(
-            forcefield_files=forcefield_files, gmso_xml=gmso_xml
-        )
+        super().__init__(forcefield_files=forcefield_files, gmso_xml=gmso_xml)
         self.description = (
             "Based on flowermd.forcefields.OPLS_AA. "
             "Trimmed down to include only dimethyl ether parameters."
@@ -100,9 +92,7 @@ class Bead_Spring_DPD(BaseXMLForcefield):
     def __init__(
         self, forcefield_files=f"{FF_DIR}/hoomd-dpd-hhp.xml", gmso_xml=True
     ):
-        super(Bead_Spring_DPD, self).__init__(
-            forcefield_files=forcefield_files, gmso_xml=gmso_xml
-        )
+        super().__init__(forcefield_files=forcefield_files, gmso_xml=gmso_xml)
         self.description = "DPD forcefield loaded from an XML file."
 
 
@@ -110,9 +100,7 @@ class FF_from_file(BaseXMLForcefield):
     """Forcefield class for loading a forcefield from an XML file."""
 
     def __init__(self, forcefield_files, gmso_xml=False):
-        super(FF_from_file, self).__init__(
-            forcefield_files=forcefield_files, gmso_xml=gmso_xml
-        )
+        super().__init__(forcefield_files=forcefield_files, gmso_xml=gmso_xml)
         self.description = "Forcefield loaded from an XML file. "
 
 
@@ -138,7 +126,7 @@ class UFF_DPD(BaseAllAtomDPDForcefield):
     """
 
     def __init__(self, system, file_path="uff_dpd.xml", **kwargs):
-        super(UFF_DPD, self).__init__(system, file_path, **kwargs)
+        super().__init__(system, file_path, **kwargs)
         self.description = "All-atom DPD forcefield with UFF bonded terms."
 
     def _terms(self, mol):
@@ -178,7 +166,7 @@ class OpenFF_DPD(BaseAllAtomDPDForcefield):
         **kwargs,
     ):
         self.force_field = force_field
-        super(OpenFF_DPD, self).__init__(system, file_path, **kwargs)
+        super().__init__(system, file_path, **kwargs)
         self.description = "All-atom DPD forcefield with SMIRNOFF terms."
 
     def _terms(self, mol):
@@ -222,7 +210,7 @@ class XML_DPD(BaseAllAtomDPDForcefield):
 
     def __init__(self, system, force_field, file_path="xml_dpd.xml", **kwargs):
         self.force_field = getattr(force_field, "gmso_ff", force_field)
-        super(XML_DPD, self).__init__(system, file_path, **kwargs)
+        super().__init__(system, file_path, **kwargs)
         self.description = "All-atom DPD forcefield with XML bonded terms."
 
     def _terms(self, mol):
@@ -289,7 +277,7 @@ class KremerGrestBeadSpring(BaseHOOMDForcefield):
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
         hoomd_forces = self._create_forcefield()
-        super(KremerGrestBeadSpring, self).__init__(hoomd_forces)
+        super().__init__(hoomd_forces)
 
     def _create_forcefield(self):
         """Create the hoomd force objects."""
@@ -297,18 +285,18 @@ class KremerGrestBeadSpring(BaseHOOMDForcefield):
         # Create pair force:
         nlist = self.nlist(buffer=self.nlist_buffer, exclusions=["bond"])
         lj = hoomd.md.pair.LJ(nlist=nlist)
-        lj.params[self.pair] = dict(epsilon=self.epsilon, sigma=self.sigma)
+        lj.params[self.pair] = {"epsilon": self.epsilon, "sigma": self.sigma}
         lj.r_cut[self.pair] = self.r_cut
         forces.append(lj)
         # Create FENE bond force:
         fene_bond = hoomd.md.bond.FENEWCA()
-        fene_bond.params[self.bond_type] = dict(
-            k=self.bond_k,
-            r0=self.bond_max,
-            epsilon=self.epsilon,
-            sigma=self.sigma,
-            delta=self.radial_shift,
-        )
+        fene_bond.params[self.bond_type] = {
+            "k": self.bond_k,
+            "r0": self.bond_max,
+            "epsilon": self.epsilon,
+            "sigma": self.sigma,
+            "delta": self.radial_shift,
+        }
         forces.append(fene_bond)
         return forces
 
@@ -388,7 +376,7 @@ class BeadSpring(BaseHOOMDForcefield):
         self.nlist_buffer = nlist_buffer
         self.exclusions = exclusions
         hoomd_forces = self._create_forcefield()
-        super(BeadSpring, self).__init__(hoomd_forces)
+        super().__init__(hoomd_forces)
 
     def _create_forcefield(self):
         """Create the hoomd force objects."""
@@ -396,7 +384,7 @@ class BeadSpring(BaseHOOMDForcefield):
         # Create pair force:
         nlist = self.nlist(buffer=self.nlist_buffer, exclusions=self.exclusions)
         lj = hoomd.md.pair.LJ(nlist=nlist)
-        bead_types = [key for key in self.beads.keys()]
+        bead_types = [key for key in self.beads]
         all_pairs = list(itertools.combinations_with_replacement(bead_types, 2))
         for pair in all_pairs:
             epsilon0 = self.beads[pair[0]]["epsilon"]
@@ -407,7 +395,7 @@ class BeadSpring(BaseHOOMDForcefield):
             sigma1 = self.beads[pair[1]]["sigma"]
             pair_sigma = (sigma0 + sigma1) / 2
 
-            lj.params[pair] = dict(epsilon=pair_epsilon, sigma=pair_sigma)
+            lj.params[pair] = {"epsilon": pair_epsilon, "sigma": pair_sigma}
             lj.r_cut[pair] = self.r_cut
         forces.append(lj)
         # Create bond-stretching force:
@@ -496,7 +484,7 @@ class TableForcefield(BaseHOOMDForcefield):
         self.nlist_buffer = nlist_buffer
         self.bond_width, self.angle_width, self.dih_width = self._check_widths()
         hoomd_forces = self._create_forcefield()
-        super(TableForcefield, self).__init__(hoomd_forces)
+        super().__init__(hoomd_forces)
 
     @classmethod
     def from_files(
@@ -572,7 +560,7 @@ class TableForcefield(BaseHOOMDForcefield):
                 )
 
         # Read pair files
-        pair_dict = dict()
+        pair_dict = {}
         pair_r_min = set()
         pair_r_max = set()
         if pairs:
@@ -581,7 +569,7 @@ class TableForcefield(BaseHOOMDForcefield):
                 r = table[:, 0]
                 pair_r_min.add(r[0])
                 pair_r_max.add(r[-1])
-                pair_dict[pair_type] = dict()
+                pair_dict[pair_type] = {}
                 pair_dict[pair_type]["U"] = table[:, 1]
                 pair_dict[pair_type]["F"] = table[:, 2]
             if len(pair_r_min) != len(pair_r_max) != 1:
@@ -589,20 +577,20 @@ class TableForcefield(BaseHOOMDForcefield):
                     "All pair files must have the same r-range values"
                 )
         # Read bond files
-        bond_dict = dict()
+        bond_dict = {}
         if bonds:
             for bond_type in bonds:
                 table = _load_file(bonds[bond_type], **kwargs)
                 r = table[:, 0]
                 r_min = r[0]
                 r_max = r[-1]
-                bond_dict[bond_type] = dict()
+                bond_dict[bond_type] = {}
                 bond_dict[bond_type]["r_min"] = r_min
                 bond_dict[bond_type]["r_max"] = r_max
                 bond_dict[bond_type]["U"] = table[:, 1]
                 bond_dict[bond_type]["F"] = table[:, 2]
         # Read angle files
-        angle_dict = dict()
+        angle_dict = {}
         if angles:
             for angle_type in angles:
                 table = _load_file(angles[angle_type], **kwargs)
@@ -614,11 +602,11 @@ class TableForcefield(BaseHOOMDForcefield):
                         "Angle values must be evenly spaced and "
                         "range from 0 to Pi."
                     )
-                angle_dict[angle_type] = dict()
+                angle_dict[angle_type] = {}
                 angle_dict[angle_type]["U"] = table[:, 1]
                 angle_dict[angle_type]["F"] = table[:, 2]
         # Read dihedral files
-        dih_dict = dict()
+        dih_dict = {}
         if dihedrals:
             for dih_type in dihedrals:
                 table = _load_file(dihedrals[dih_type], **kwargs)
@@ -630,7 +618,7 @@ class TableForcefield(BaseHOOMDForcefield):
                         "Dihedral angle values must be evenly spaced and "
                         "range from -Pi to Pi."
                     )
-                dih_dict[dih_type] = dict()
+                dih_dict[dih_type] = {}
                 dih_dict[dih_type]["U"] = table[:, 1]
                 dih_dict[dih_type]["F"] = table[:, 2]
 
@@ -639,8 +627,8 @@ class TableForcefield(BaseHOOMDForcefield):
             bonds=bond_dict,
             angles=angle_dict,
             dihedrals=dih_dict,
-            r_min=list(pair_r_min)[0],
-            r_cut=list(pair_r_max)[0],
+            r_min=next(iter(pair_r_min)),
+            r_cut=next(iter(pair_r_max)),
             exclusions=exclusions,
             nlist=nlist,
             nlist_buffer=nlist_buffer,
@@ -663,38 +651,40 @@ class TableForcefield(BaseHOOMDForcefield):
                     raise ValueError(
                         "The energy and force arrays are not the same size."
                     )
-                pair_table.params[tuple(pair_type)] = dict(
-                    r_min=self.r_min, U=U, F=F
-                )
+                pair_table.params[tuple(pair_type)] = {
+                    "r_min": self.r_min,
+                    "U": U,
+                    "F": F,
+                }
             forces.append(pair_table)
         # Create bond forces
         if self.bonds:
             bond_table = hoomd.md.bond.Table(width=self.bond_width)
             for bond_type in self.bonds:
-                bond_table.params[tuple(bond_type)] = dict(
-                    r_min=self.bonds[bond_type]["r_min"],
-                    r_max=self.bonds[bond_type]["r_max"],
-                    U=self.bonds[bond_type]["U"],
-                    F=self.bonds[bond_type]["F"],
-                )
+                bond_table.params[tuple(bond_type)] = {
+                    "r_min": self.bonds[bond_type]["r_min"],
+                    "r_max": self.bonds[bond_type]["r_max"],
+                    "U": self.bonds[bond_type]["U"],
+                    "F": self.bonds[bond_type]["F"],
+                }
             forces.append(bond_table)
         # Create angle forces
         if self.angles:
             angle_table = hoomd.md.angle.Table(width=self.angle_width)
             for angle_type in self.angles:
-                angle_table.params[angle_type] = dict(
-                    U=self.angles[angle_type]["U"],
-                    tau=self.angles[angle_type]["F"],
-                )
+                angle_table.params[angle_type] = {
+                    "U": self.angles[angle_type]["U"],
+                    "tau": self.angles[angle_type]["F"],
+                }
             forces.append(angle_table)
         # Create dihedral forces
         if self.dihedrals:
             dih_table = hoomd.md.dihedral.Table(width=self.dih_width)
             for dih_type in self.dihedrals:
-                dih_table.params[dih_type] = dict(
-                    U=self.dihedrals[dih_type]["U"],
-                    tau=self.dihedrals[dih_type]["F"],
-                )
+                dih_table.params[dih_type] = {
+                    "U": self.dihedrals[dih_type]["U"],
+                    "tau": self.dihedrals[dih_type]["F"],
+                }
             forces.append(dih_table)
         return forces
 
@@ -803,27 +793,29 @@ class EllipsoidForcefield(BaseHOOMDForcefield):
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
         hoomd_forces = self._create_forcefield()
-        super(EllipsoidForcefield, self).__init__(hoomd_forces)
+        super().__init__(hoomd_forces)
 
     def _create_forcefield(self):
         forces = []
         # Bonds
         bond = hoomd.md.bond.Harmonic()
-        bond.params["T-T"] = dict(k=self.bond_k, r0=self.bond_r0)
-        bond.params["A-X"] = dict(k=0, r0=0)
+        bond.params["T-T"] = {"k": self.bond_k, "r0": self.bond_r0}
+        bond.params["A-X"] = {"k": 0, "r0": 0}
         forces.append(bond)
         # Angles
         if all([self.angle_k, self.angle_theta0]):
             angle = hoomd.md.angle.Harmonic()
-            angle.params["X-A-X"] = dict(k=self.angle_k, t0=self.angle_theta0)
-            angle.params["A-X-A"] = dict(k=0, t0=0)
+            angle.params["X-A-X"] = {"k": self.angle_k, "t0": self.angle_theta0}
+            angle.params["A-X-A"] = {"k": 0, "t0": 0}
             forces.append(angle)
         # Gay-Berne Pairs
         nlist = self.nlist(buffer=self.nlist_buffer, exclusions=["body"])
         gb = hoomd.md.pair.aniso.GayBerne(nlist=nlist, default_r_cut=self.r_cut)
-        gb.params[("X", "X")] = dict(
-            epsilon=self.epsilon, lperp=self.lperp, lpar=self.lpar
-        )
+        gb.params[("X", "X")] = {
+            "epsilon": self.epsilon,
+            "lperp": self.lperp,
+            "lpar": self.lpar,
+        }
         # Add zero pairs
         for pair in [
             ("R", "R"),
@@ -836,7 +828,7 @@ class EllipsoidForcefield(BaseHOOMDForcefield):
             ("X", "R"),
             ("X", "T"),
         ]:
-            gb.params[pair] = dict(epsilon=0.0, lperp=0.0, lpar=0.0)
+            gb.params[pair] = {"epsilon": 0.0, "lperp": 0.0, "lpar": 0.0}
             gb.params[pair].r_cut = 0.0
         forces.append(gb)
         return forces
@@ -921,27 +913,27 @@ class EllipsoidFF_DPD(BaseHOOMDForcefield):
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
         hoomd_forces = self._create_forcefield()
-        super(EllipsoidFF_DPD, self).__init__(hoomd_forces)
+        super().__init__(hoomd_forces)
 
     def _create_forcefield(self):
         forces = []
         # Bonds
         bond = hoomd.md.bond.Harmonic()
-        bond.params["T-T"] = dict(k=self.bond_k, r0=self.bond_r0)
-        bond.params["A-X"] = dict(k=0, r0=0)
+        bond.params["T-T"] = {"k": self.bond_k, "r0": self.bond_r0}
+        bond.params["A-X"] = {"k": 0, "r0": 0}
         forces.append(bond)
         # Angles
         if all([self.angle_k, self.angle_theta0]):
             angle = hoomd.md.angle.Harmonic()
-            angle.params["X-A-X"] = dict(k=self.angle_k, t0=self.angle_theta0)
-            angle.params["A-X-A"] = dict(k=0, t0=0)
+            angle.params["X-A-X"] = {"k": self.angle_k, "t0": self.angle_theta0}
+            angle.params["A-X-A"] = {"k": 0, "t0": 0}
             forces.append(angle)
         # DPD Pairs
         nlist = self.nlist(buffer=self.nlist_buffer, exclusions=["body"])
         dpd = hoomd.md.pair.DPD(
             nlist=nlist, kT=self.kT, default_r_cut=self.r_cut
         )
-        dpd.params[("X", "X")] = dict(A=self.A, gamma=self.gamma)
+        dpd.params[("X", "X")] = {"A": self.A, "gamma": self.gamma}
         # Add zero pairs
         for pair in [
             ("R", "R"),
@@ -954,7 +946,7 @@ class EllipsoidFF_DPD(BaseHOOMDForcefield):
             ("X", "R"),
             ("X", "T"),
         ]:
-            dpd.params[pair] = dict(A=0, gamma=0.1)
+            dpd.params[pair] = {"A": 0, "gamma": 0.1}
             dpd.params[pair].r_cut = 0.0
         forces.append(dpd)
         return forces
@@ -1029,25 +1021,26 @@ class DPD(BaseHOOMDForcefield):
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
         hoomd_forces = self._create_forcefield()
-        super(DPD, self).__init__(hoomd_forces)
+        super().__init__(hoomd_forces)
 
     def _create_forcefield(self):
         forces = []
         # Bonds
         bond = hoomd.md.bond.Harmonic()
-        bond.params[self.bond_type] = dict(k=self.bond_k, r0=self.bond_r0)
+        bond.params[self.bond_type] = {"k": self.bond_k, "r0": self.bond_r0}
         # Angles
         if all([self.angle_k, self.angle_theta0]):
             angle = hoomd.md.angle.Harmonic()
-            angle.params[self.angle_type] = dict(
-                k=self.angle_k, t0=self.angle_theta0
-            )
+            angle.params[self.angle_type] = {
+                "k": self.angle_k,
+                "t0": self.angle_theta0,
+            }
         # DPD Pairs
         nlist = self.nlist(buffer=self.nlist_buffer, exclusions=["bond"])
         dpd = hoomd.md.pair.DPD(
             nlist=nlist, kT=self.kT, default_r_cut=self.r_cut
         )
-        dpd.params[self.pair] = dict(A=self.A, gamma=self.gamma)
+        dpd.params[self.pair] = {"A": self.A, "gamma": self.gamma}
         forces.append(dpd)
         forces.append(bond)
         if all([self.angle_k, self.angle_theta0]):

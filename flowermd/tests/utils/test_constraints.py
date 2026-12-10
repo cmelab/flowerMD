@@ -11,7 +11,7 @@ from flowermd.utils import create_rigid_ellipsoid_chain, set_bond_constraints
 class TestBondConstraint(BaseTest):
     def test_single_fixed_bonds(self):
         chains = LJChain(lengths=10, num_mols=1)
-        system = Pack(molecules=chains, density=0.001, base_units=dict())
+        system = Pack(molecules=chains, density=0.001, base_units={})
         snap, d = set_bond_constraints(
             snapshot=system.hoomd_snapshot,
             bond_types=["_A-_A"],
@@ -21,7 +21,7 @@ class TestBondConstraint(BaseTest):
         for group in snap.bonds.group:
             assert group in snap.constraints.group
         assert d.tolerance == 1e-5
-        assert all([val == 1.0 for val in snap.constraints.value])
+        assert all(val == 1.0 for val in snap.constraints.value)
 
     def test_multiple_fixed_bonds(self):
         chains = LJChain(
@@ -31,7 +31,7 @@ class TestBondConstraint(BaseTest):
             bead_mass={"A": 1.0, "B": 0.7},
             bond_lengths={"A-B": 1.0, "B-B": 0.80},
         )
-        system = Pack(molecules=chains, density=0.0001, base_units=dict())
+        system = Pack(molecules=chains, density=0.0001, base_units={})
         snap, d = set_bond_constraints(
             snapshot=system.hoomd_snapshot,
             bond_types=["A-B", "B-B"],
@@ -53,7 +53,7 @@ class TestBondConstraint(BaseTest):
 
     def test_ellipsoid_fixed_bonds_bad_val(self):
         chains = LJChain(lengths=10, num_mols=1)
-        system = Pack(molecules=chains, density=0.001, base_units=dict())
+        system = Pack(molecules=chains, density=0.001, base_units={})
         with pytest.raises(ValueError):
             set_bond_constraints(
                 system.hoomd_snapshot,
@@ -81,7 +81,7 @@ class TestRigidBody(BaseTest):
             edge=5,
             overlap=1,
             fix_orientation=True,
-            base_units=dict(),
+            base_units={},
         )
         snap = system.hoomd_snapshot
         rigid_frame, rigid = create_rigid_ellipsoid_chain(snap, LPAR, LPERP)

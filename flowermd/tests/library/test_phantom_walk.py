@@ -208,7 +208,7 @@ class TestAllAtomPhantomWalk(BaseTest):
 
     def test_run_FIRE_until_converged(self):
         sim = self.sim()
-        tolerances = dict(force_tol=1e9, angmom_tol=1e9, energy_tol=1e9)
+        tolerances = {"force_tol": 1e9, "angmom_tol": 1e9, "energy_tol": 1e9}
         result = run_FIRE_until_converged(sim, 50, 200, **tolerances)
         assert result == {"steps": 50, "converged": True}
         with pytest.raises(ValueError):
