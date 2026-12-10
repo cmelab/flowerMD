@@ -966,29 +966,44 @@ class DPD(BaseHOOMDForcefield):
 
     Parameters
     ----------
-    A : int, required
-        DPD pair-wise drag force coefficient
-    gamma : int, required
-        DPD pair-wise random force coefficient
-    kT : float, required
-        Temperature used in pair-wise drag force
     r_cut : float, required
-        Cut off radius for pair interactions
-    bead_name : string, default _A
-        Name of bead participating in pair interactions, harmonic bonds, and harmonic angles
-    bond_k : float, default 100
-        Spring constant in harmonic bond.
-    bond_r0: float, deault 1.0
-        Equilibrium distance between 2 ellipsoid tips.
-    angle_k : float, optional
-        Spring constant in harmonic angle.
-    angle_theta0: float, optional
-        Equilibrium angle between 2 consecutive beads.
+        The cutoff radius for the LJ potential.
+    beads : list, required
+        A dictionary of string bead types. 
+    bonds : dict, default None
+        A dictionary of bond types separated by a dash. Each bond type should
+        be a dictionary with the keys "r0" and "k" that correspond to the
+        harmonic bond parameters.
+    angles : dict, default None
+        A dictionary of angle types separated by a dash. Each angle type should
+        be a dictionary with the keys "t0" and "k" that correspond to the
+        harmonic angle parameters.
+    dihedrals : dict, default None
+        A dictionary of dihedral types separated by a dash. Each dihedral type
+        should be a dictionary with the keys "phi0", "k", "d", and "n" that
+        correspond to the periodic dihedral parameters.
     nlist : type, default hoomd.md.nlist.Cell
         A class (not an instance) of the HOOMD neighbor list
         to use for the pair force.
     nlist_buffer : float, default 0.40
         The buffer value (distance) used by the neighbor list.
+    exclusions : list, default ["bond", "1-3"]
+        A list of exclusions to use in the neighbor list. The default is to
+        exclude bonded and 1-3 interactions.
+
+    Examples
+    --------
+    For a simple bead-spring model with two bead types A and B, the following
+    code can be used:
+
+    ::
+
+        ff = BeadSpring(r_cut=2.5,
+                beads=["A","B"],
+                bonds={"A-A": dict(r0=1.1, k=300), "A-B": dict(r0=1.1, k=300)},
+                angles={"A-A-A": dict(t0=2.0, k=200),
+                        "A-B-A": dict(t0=2.0, k=200)},
+                dihedrals={"A-A-A-A": dict(phi0=0.0, k=100, d=-1, n=1)})
 
     """
 
@@ -998,52 +1013,49 @@ class DPD(BaseHOOMDForcefield):
         gamma,
         kT,
         r_cut,
-        bead_name="_A",
-        bond_k=100,
-        bond_r0=1.0,
-        angle_k=None,
-        angle_theta0=None,
+        beads,
+        bonds=None,
+        angles=None,
+        dihedrals=None,
         nlist=hoomd.md.nlist.Cell,
         nlist_buffer=0.40,
+        exclusions=["bond"],
     ):
         self.A = A
         self.gamma = gamma
         self.kT = kT
         self.r_cut = r_cut
-        self.bead_name = bead_name
-        self.angle_k = angle_k
-        self.angle_theta0 = angle_theta0
-        self.bond_k = bond_k
-        self.bond_r0 = bond_r0
-        self.pair = (self.bead_name, self.bead_name)
-        self.bond_type = f"{self.bead_name}-{self.bead_name}"
-        self.angle_type = f"{self.bead_name}-{self.bead_name}-{self.bead_name}"
+        self.beads = beads
+        self.bonds = bonds
+        self.angles = angles
+        self.dihedrals = dihedrals
         self.nlist = nlist
         self.nlist_buffer = nlist_buffer
+        self.exclusions = exclusions
         hoomd_forces = self._create_forcefield()
         super().__init__(hoomd_forces)
 
     def _create_forcefield(self):
         forces = []
-        # Bonds
-        bond = hoomd.md.bond.Harmonic()
-        bond.params[self.bond_type] = {"k": self.bond_k, "r0": self.bond_r0}
-        # Angles
-        if all([self.angle_k, self.angle_theta0]):
-            angle = hoomd.md.angle.Harmonic()
-            angle.params[self.angle_type] = {
-                "k": self.angle_k,
-                "t0": self.angle_theta0,
-            }
-        # DPD Pairs
-        nlist = self.nlist(buffer=self.nlist_buffer, exclusions=["bond"])
-        dpd = hoomd.md.pair.DPD(
-            nlist=nlist, kT=self.kT, default_r_cut=self.r_cut
-        )
-        dpd.params[self.pair] = {"A": self.A, "gamma": self.gamma}
+        nlist = self.nlist(buffer=self.nlist_buffer, exclusions=self.exclusions)
+        all_pairs = list(itertools.combinations_with_replacement(self.beads, 2))
+        dpd = hoomd.md.pair.DPD(nlist=nlist, kT=self.kT, default_r_cut=self.r_cut)
+        for pair in all_pairs:
+            dpd.params[pair] = {"A": self.A, "gamma": self.gamma}
         forces.append(dpd)
-        forces.append(bond)
-        if all([self.angle_k, self.angle_theta0]):
-            forces.append(angle)
-
+        if self.bonds:
+            harmonic_bond = hoomd.md.bond.Harmonic()
+            for bond_type in self.bonds:
+                harmonic_bond.params[bond_type] = self.bonds[bond_type]
+            forces.append(harmonic_bond)
+        if self.angles:
+            harmonic_angle = hoomd.md.angle.Harmonic()
+            for angle_type in self.angles:
+                harmonic_angle.params[angle_type] = self.angles[angle_type]
+            forces.append(harmonic_angle)
+        if self.dihedrals:
+            periodic_dihedral = hoomd.md.dihedral.Periodic()
+            for dih_type in self.dihedrals:
+                periodic_dihedral.params[dih_type] = self.dihedrals[dih_type]
+            forces.append(periodic_dihedral)
         return forces
