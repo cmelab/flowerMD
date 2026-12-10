@@ -231,9 +231,7 @@ class AtomisticRandomWalk(RandomWalk):
         See `System.apply_forcefield` for the parameters, and
         `protect_stereo`.
         """
-        super(AtomisticRandomWalk, self).apply_forcefield(
-            r_cut=r_cut, force_field=force_field, **kwargs
-        )
+        super().apply_forcefield(r_cut=r_cut, force_field=force_field, **kwargs)
         if self.protect_stereo and isinstance(
             force_field, BaseAllAtomDPDForcefield
         ):
