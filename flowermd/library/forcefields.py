@@ -970,7 +970,7 @@ class DPD(BaseHOOMDForcefield):
     r_cut : float, required
         The cutoff radius for the LJ potential.
     beads : list, required
-        A dictionary of string bead types. 
+        A dictionary of string bead types.
     bonds : dict, default None
         A dictionary of bond types separated by a dash. Each bond type should
         be a dictionary with the keys "r0" and "k" that correspond to the
@@ -989,7 +989,7 @@ class DPD(BaseHOOMDForcefield):
     nlist_buffer : float, default 0.40
         The buffer value (distance) used by the neighbor list.
     exclusions : list, default ["bond"]
-        A list of exclusions to use in the neighbor list. 
+        A list of exclusions to use in the neighbor list.
 
     Examples
     --------
@@ -1039,7 +1039,9 @@ class DPD(BaseHOOMDForcefield):
         forces = []
         nlist = self.nlist(buffer=self.nlist_buffer, exclusions=self.exclusions)
         all_pairs = list(itertools.combinations_with_replacement(self.beads, 2))
-        dpd = hoomd.md.pair.DPD(nlist=nlist, kT=self.kT, default_r_cut=self.r_cut)
+        dpd = hoomd.md.pair.DPD(
+            nlist=nlist, kT=self.kT, default_r_cut=self.r_cut
+        )
         for pair in all_pairs:
             dpd.params[pair] = {"A": self.A, "gamma": self.gamma}
         forces.append(dpd)
