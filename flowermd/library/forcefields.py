@@ -963,6 +963,7 @@ class DPD(BaseHOOMDForcefield):
     1. `hoomd.md.pair.DPD`
     2. `hoomd.md.bond.Harmonic`
     3. `hoomd.md.angle.Harmonic` (optional)
+    4. `hoomd.md.dihedral.Periodic` (optional)
 
     Parameters
     ----------
@@ -987,9 +988,8 @@ class DPD(BaseHOOMDForcefield):
         to use for the pair force.
     nlist_buffer : float, default 0.40
         The buffer value (distance) used by the neighbor list.
-    exclusions : list, default ["bond", "1-3"]
-        A list of exclusions to use in the neighbor list. The default is to
-        exclude bonded and 1-3 interactions.
+    exclusions : list, default ["bond"]
+        A list of exclusions to use in the neighbor list. 
 
     Examples
     --------
