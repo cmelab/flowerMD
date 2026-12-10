@@ -127,7 +127,7 @@ class TestSystem(BaseTest):
             auto_scale=True,
         )
         assert not any(
-            [s.element.atomic_number == 1 for s in system.gmso_system.sites]
+            s.element.atomic_number == 1 for s in system.gmso_system.sites
         )
         assert system.gmso_system.is_typed()
         assert len(system.hoomd_forcefield) > 0
@@ -191,7 +191,7 @@ class TestSystem(BaseTest):
 
     def test_add_mass_charges(self, benzene_molecule):
         benzene_mols = benzene_molecule(n_mols=1)
-        system = Pack(molecules=[benzene_mols], density=0.8, base_units=dict())
+        system = Pack(molecules=[benzene_mols], density=0.8, base_units={})
         system.apply_forcefield(
             r_cut=2.5,
             force_field=OPLS_AA(),
@@ -290,7 +290,7 @@ class TestSystem(BaseTest):
 
     def test_ref_length(self, polyethylene):
         polyethylene = polyethylene(lengths=5, num_mols=5)
-        system = Pack(molecules=[polyethylene], density=1.0, base_units=dict())
+        system = Pack(molecules=[polyethylene], density=1.0, base_units={})
         system.apply_forcefield(
             r_cut=2.5, force_field=[OPLS_AA()], auto_scale=True
         )
@@ -306,7 +306,7 @@ class TestSystem(BaseTest):
 
     def test_ref_mass(self, polyethylene):
         polyethylene = polyethylene(lengths=5, num_mols=5)
-        system = Pack(molecules=[polyethylene], density=1.0, base_units=dict())
+        system = Pack(molecules=[polyethylene], density=1.0, base_units={})
         system.apply_forcefield(
             r_cut=2.5, force_field=[OPLS_AA()], auto_scale=True
         )
@@ -319,7 +319,7 @@ class TestSystem(BaseTest):
 
     def test_ref_energy(self, polyethylene):
         polyethylene = polyethylene(lengths=5, num_mols=5)
-        system = Pack(molecules=[polyethylene], density=1.0, base_units=dict())
+        system = Pack(molecules=[polyethylene], density=1.0, base_units={})
         system.apply_forcefield(
             r_cut=2.5, force_field=[OPLS_AA()], auto_scale=True
         )
@@ -1024,7 +1024,7 @@ class TestSystem(BaseTest):
 
     def test_density_warning(self, benzene_molecule):
         benzene_mol = benzene_molecule(n_mols=100)
-        with pytest.warns():
+        with pytest.warns():  # noqa: PT031
             system = Pack(molecules=[benzene_mol], density=0.8)
             assert system.density.units == u.g / u.cm**3
 

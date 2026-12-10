@@ -26,7 +26,7 @@ class Tensile(Simulation):
         forcefield,
         tensile_axis,
         fix_ratio=0.20,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,

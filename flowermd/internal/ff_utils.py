@@ -16,7 +16,7 @@ from .exceptions import (
 
 
 def ff_xml_directory():
-    ff_xml_directory = dict()
+    ff_xml_directory = {}
     for dirpath, dirnames, filenames in os.walk(FF_DIR):
         for file in filenames:
             if file.endswith(".xml"):

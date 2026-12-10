@@ -68,7 +68,7 @@ class Graphene(System):
         x_repeat,
         y_repeat,
         n_layers,
-        base_units=dict(),
+        base_units={},
         periodicity=(True, True, False),
     ):
         surface = mb.Compound(periodicity=periodicity)

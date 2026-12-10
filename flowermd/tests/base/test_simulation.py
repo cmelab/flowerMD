@@ -93,12 +93,14 @@ class TestSimulate(BaseTest):
         assert new_sim.reference_mass == sim.reference_mass
         assert new_sim.reference_energy == sim.reference_energy
         assert new_sim.reference_length == sim.reference_length
-        with gsd.hoomd.open("sim.gsd") as sim_traj:
-            with gsd.hoomd.open("new_sim.gsd") as new_sim_traj:
-                assert np.array_equal(
-                    sim_traj[0].particles.position,
-                    new_sim_traj[0].particles.position,
-                )
+        with (
+            gsd.hoomd.open("sim.gsd") as sim_traj,
+            gsd.hoomd.open("new_sim.gsd") as new_sim_traj,
+        ):
+            assert np.array_equal(
+                sim_traj[0].particles.position,
+                new_sim_traj[0].particles.position,
+            )
         new_sim.run_NVT(n_steps=2, kT=1.0, tau_kt=0.001)
 
     def test_initialize_from_simulation_pickle_with_walls(self, benzene_system):
@@ -296,7 +298,7 @@ class TestSimulate(BaseTest):
         sim = Simulation(
             initial_state=benzene_system.hoomd_snapshot,
             forcefield=benzene_system.hoomd_forcefield,
-            reference_values=dict(),
+            reference_values={},
         )
         init_box = sim.box_lengths_reduced
         sim.run_update_volume(
@@ -483,7 +485,7 @@ class TestSimulate(BaseTest):
         os.remove("forcefield.pickle")
 
     def test_bad_constraint(self, benzene_system):
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             Simulation.from_system(benzene_system, constraint="A")
 
     def test_d_constrain_sim(self):
@@ -494,15 +496,15 @@ class TestSimulate(BaseTest):
             bead_mass={"A": 1.0},
             bond_lengths={"A-A": 1.0},
         )
-        system = Pack(molecules=chains, density=0.001, base_units=dict())
+        system = Pack(molecules=chains, density=0.001, base_units={})
         snap, d = set_bond_constraints(
             snapshot=system.hoomd_snapshot,
             bond_types=["A-A"],
             constraint_values=[1.0],
         )
         ff = BeadSpring(
-            beads={"A": dict(epsilon=1.0, sigma=1.0)},
-            angles={"A-A-A": dict(t0=2.2, k=100)},
+            beads={"A": {"epsilon": 1.0, "sigma": 1.0}},
+            angles={"A-A-A": {"t0": 2.2, "k": 100}},
             r_cut=2.5,
         )
         sim = Simulation(
@@ -830,7 +832,8 @@ class TestSimulate(BaseTest):
             bond_k=30000,
             bond_r0=0.1,
         )
-        ff.hoomd_forces
+        forces = ff.hoomd_forces
+        assert len(forces) > 0
         system = mbuildSystem(molecules=chains)
         system.to_gsd("test.gsd")
         rigid_frame, rigid = create_rigid_ellipsoid_chain(
@@ -915,16 +918,16 @@ class TestSimulate(BaseTest):
         os.remove("sim_data.txt")
 
     def test_bad_ff(self, benzene_system):
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             Simulation(
                 initial_state=benzene_system.hoomd_snapshot, forcefield="gaff"
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             Simulation(
                 initial_state=benzene_system.hoomd_snapshot,
                 forcefield=OPLS_AA_PPS,
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(TypeError):
             Simulation(
                 initial_state=benzene_system.hoomd_snapshot,
                 forcefield=[1, 2, 3],

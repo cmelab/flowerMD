@@ -72,7 +72,7 @@ class System(ABC):
     def __init__(
         self,
         molecules,
-        base_units: dict = None,
+        base_units: dict = None,  # noqa: RUF013
         **kwargs,
     ):
         self._molecules = check_return_iterable(molecules)
@@ -85,11 +85,11 @@ class System(ABC):
         self._reference_values = (base_units or {}).copy()
         self._hoomd_snapshot = None
         self._hoomd_forcefield = []
-        self._gmso_forcefields_dict = dict()
+        self._gmso_forcefields_dict = {}
         # Reference values used when last writing snapshot and forcefields
-        self._ff_refs = dict()
-        self._snap_refs = dict()
-        self._ff_kwargs = dict()
+        self._ff_refs = {}
+        self._snap_refs = {}
+        self._ff_kwargs = {}
         self.auto_scale = False
 
         # Collecting all molecules
@@ -309,7 +309,7 @@ class System(ABC):
 
         ref_keys = ["length", "mass", "energy"]
         for k in ref_keys:
-            if k not in ref_value_dict.keys():
+            if k not in ref_value_dict:
                 raise ValueError(f"Missing reference for {k}.")
             self.__setattr__(f"reference_{k}", ref_value_dict[k])
 
@@ -431,7 +431,7 @@ class System(ABC):
         """Create a list of HOOMD forces."""
         force_list = []
         with _check_each_potential_once():
-            ff, refs = to_hoomd_forcefield(
+            ff, refs = to_hoomd_forcefield(  # noqa: RUF059
                 top=self.gmso_system,
                 r_cut=r_cut,
                 kT=kT,
@@ -449,7 +449,7 @@ class System(ABC):
 
     def _create_hoomd_snapshot(self):
         """Create a HOOMD snapshot."""
-        snap, refs = to_gsd_snapshot(
+        snap, refs = to_gsd_snapshot(  # noqa: RUF059
             top=self.gmso_system,
             auto_scale=False,
             base_units=(
@@ -827,7 +827,7 @@ class Pack(System):
         self,
         molecules,
         density: float,
-        base_units=dict(),
+        base_units={},
         packing_expand_factor=5,
         edge=0.2,
         overlap=0.2,
@@ -875,13 +875,16 @@ class Pack(System):
                 ", which doesn't match the length of molecules given: "
                 f"{len(self._molecules)} molecules"
             )
-        if len(self._molecules) == 1:
-            if not self.unique_molecules and len(self._molecules[0].n_mols) > 1:
-                raise ValueError(
-                    f"unique_molecules kwarg was set to {self.unique_molecules}"
-                    ", which doesn't match the polydisperse system given: "
-                    f"{self._molecules[0].n_mols}"
-                )
+        if (
+            len(self._molecules) == 1
+            and not self.unique_molecules
+            and len(self._molecules[0].n_mols) > 1
+        ):
+            raise ValueError(
+                f"unique_molecules kwarg was set to {self.unique_molecules}"
+                ", which doesn't match the polydisperse system given: "
+                f"{self._molecules[0].n_mols}"
+            )
         compound = self.all_molecules
         n_compounds = [1 for i in self.all_molecules]
         if not self.unique_molecules:
@@ -937,7 +940,7 @@ class Lattice(System):
         y: float,
         n: int,
         basis_vector=[0.5, 0.5, 0],
-        base_units=dict(),
+        base_units={},
     ):
         self.x = x
         self.y = y

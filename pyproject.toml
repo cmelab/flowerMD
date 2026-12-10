@@ -43,3 +43,9 @@ flowermd = [
 
 [tool.setuptools.dynamic]
 version = {attr = "flowermd.__version__"}
+
+[tool.ruff.lint]
+ignore = ["B006","SIM115","B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"flowermd/tests/**" = ["RUF059"]

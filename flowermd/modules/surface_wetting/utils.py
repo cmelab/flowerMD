@@ -95,7 +95,7 @@ def _combine_lj_forces(
             lj.r_cut[surface_pair] = surface_lj.r_cut[k]
 
     # add pair parameters for droplet-surface interactions
-    r_cut = list(drop_lj.r_cut.values())[0]
+    r_cut = next(iter(drop_lj.r_cut.values()))
     for drop_ptype in drop_ptypes:
         for surface_ptype in surface_ptypes:
             if (drop_ptype, surface_ptype) not in list(lj.params.keys()) and (

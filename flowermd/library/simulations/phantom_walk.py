@@ -54,7 +54,7 @@ class PhantomWalk(Simulation):
         forcefield,
         n_steps_dpd,
         n_steps_fire,
-        reference_values=dict(),
+        reference_values={},
         dt=0.001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -168,7 +168,7 @@ class PhantomWalk(Simulation):
             pair = next(f for f in self.forces if type(f) is hoomd.md.pair.DPD)
             repulsion = hoomd.md.pair.DPDConservative(nlist=pair.nlist)
             for types, params in pair.params.items():
-                repulsion.params[types] = dict(A=params["A"])
+                repulsion.params[types] = {"A": params["A"]}
                 repulsion.r_cut[types] = pair.r_cut[types]
             self.remove_force(pair)
             self.add_force(repulsion)
@@ -297,7 +297,7 @@ def run_FIRE_until_converged(
     """
     if max_steps < n_steps:
         raise ValueError("max_steps must be at least n_steps.")
-    tolerances = dict(force_tol=1e-1, angmom_tol=1000, energy_tol=1e-1)
+    tolerances = {"force_tol": 1e-1, "angmom_tol": 1000, "energy_tol": 1e-1}
     sim.set_fire_minimizer(
         fire_kwargs={**tolerances, **fire_kwargs},
         integrator_method=hoomd.md.methods.ConstantVolume,

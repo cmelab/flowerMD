@@ -35,7 +35,7 @@ class SingleChainSystem(System):
 
     """
 
-    def __init__(self, molecules, base_units=dict(), buffer=1.05):
+    def __init__(self, molecules, base_units={}, buffer=1.05):
         self.buffer = buffer
         super().__init__(molecules=molecules, base_units=base_units)
 
@@ -63,7 +63,7 @@ class mbuildSystem(System):
 
     """
 
-    def __init__(self, molecules, base_units=dict()):
+    def __init__(self, molecules, base_units={}):
         self.box_temp = molecules.box
         super().__init__(molecules=molecules, base_units=base_units)
 
@@ -101,7 +101,7 @@ class RandomWalk(System):
         molecules,
         bond_length,
         density: float,
-        base_units=dict(),
+        base_units={},
         seed=12345,
         unique_molecules=True,
         **kwargs,

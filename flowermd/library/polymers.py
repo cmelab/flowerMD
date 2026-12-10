@@ -317,12 +317,10 @@ class LJChain(Polymer):
                 next_bead = mb.Compound(mass=mass, name=bead_type, charge=0)
                 chain.add(next_bead)
                 if last_bead:
-                    bead_pair = "-".join([last_bead.name, next_bead.name])
+                    bead_pair = f"{last_bead.name}-{next_bead.name}"
                     bond_length = self.bond_lengths.get(bead_pair, None)
                     if not bond_length:
-                        bead_pair_rev = "-".join(
-                            [next_bead.name, last_bead.name]
-                        )
+                        bead_pair_rev = f"{next_bead.name}-{last_bead.name}"
                         bond_length = self.bond_lengths.get(bead_pair_rev, None)
                         if not bond_length:
                             raise ValueError(

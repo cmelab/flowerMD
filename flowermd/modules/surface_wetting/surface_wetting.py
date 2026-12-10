@@ -19,7 +19,7 @@ class DropletSimulation(Simulation):
         self,
         initial_state,
         forcefield,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -439,7 +439,7 @@ class WettingSimulation(Simulation):
         initial_state,
         forcefield,
         fix_surface=True,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -473,7 +473,7 @@ class WettingSimulation(Simulation):
     @fix_surface.setter
     def fix_surface(self, value):
         if not isinstance(value, bool):
-            raise ValueError(
+            raise TypeError(
                 "Set to `True` to not integrate over surface particles, "
                 "or set to `False` to integrate over surface particles."
             )

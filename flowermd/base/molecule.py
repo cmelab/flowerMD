@@ -138,7 +138,7 @@ class Molecule:
             - `improper_types`: list of all unique improper types.
 
         """
-        topology_information = dict()
+        topology_information = {}
         topology_information["particle_types"] = self.particle_types
         topology_information["hydrogen_types"] = self.hydrogen_types
         topology_information["particle_charge"] = self.particle_charge

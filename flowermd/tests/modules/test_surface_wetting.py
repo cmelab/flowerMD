@@ -74,7 +74,7 @@ class TestDropletSimulation(BaseTest):
             forcefield=drop_system.hoomd_forcefield,
             reference_values=drop_system.reference_values,
         )
-        with pytest.warns():
+        with pytest.warns():  # noqa: PT031
             drop_sim.run_droplet(
                 shrink_kT=5.0,
                 shrink_steps=200,

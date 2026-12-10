@@ -62,7 +62,7 @@ class Simulation(hoomd.simulation.Simulation):
         self,
         initial_state,
         forcefield,
-        reference_values=dict(),
+        reference_values={},
         dt=0.0001,
         device=hoomd.device.auto_select(),
         seed=42,
@@ -75,13 +75,13 @@ class Simulation(hoomd.simulation.Simulation):
         constraint=None,
     ):
         if not isinstance(forcefield, Iterable) or isinstance(forcefield, str):
-            raise ValueError(
+            raise TypeError(
                 "forcefield must be a sequence of hoomd.md.force.Force objects."
             )
         else:
             for obj in forcefield:
                 if not isinstance(obj, hoomd.md.force.Force):
-                    raise ValueError(
+                    raise TypeError(
                         "forcefield must be a sequence of "
                         "hoomd.md.force.Force objects."
                     )
@@ -106,7 +106,7 @@ class Simulation(hoomd.simulation.Simulation):
         ]
         self.integrator = None
         self._dt = dt
-        self._reference_values = dict()
+        self._reference_values = {}
         self._reference_values = reference_values
         self.constraint = constraint
         self._rigid_constraint = None
@@ -117,13 +117,13 @@ class Simulation(hoomd.simulation.Simulation):
             elif isinstance(self.constraint, hoomd.md.constrain.Distance):
                 self._distance_constraint = self.constraint
             else:
-                raise ValueError(
+                raise TypeError(
                     "`constaint` must be an instance of hoomd.md.constrain."
                 )
         self._integrate_group = self._create_integrate_group(
-            rigid=True if self._rigid_constraint else False
+            rigid=bool(self._rigid_constraint)
         )
-        self._wall_forces = dict()
+        self._wall_forces = {}
         self._create_state(self.initial_state)
         # Add a gsd and thermo props logger to sim operations
         self._add_hoomd_writers()
@@ -303,7 +303,7 @@ class Simulation(hoomd.simulation.Simulation):
         """
         ref_keys = ["length", "mass", "energy"]
         for k in ref_keys:
-            if k not in ref_value_dict.keys():
+            if k not in ref_value_dict:
                 raise ValueError(f"Missing reference for {k}.")
             self.__setattr__(f"reference_{k}", ref_value_dict[k])
 
@@ -388,7 +388,7 @@ class Simulation(hoomd.simulation.Simulation):
     def nlist(self):
         """The neighbor list used by the Lennard-Jones pair force."""
         return list(
-            set(i.nlist for i in self._pair_force() if hasattr(i, "nlist"))
+            {i.nlist for i in self._pair_force() if hasattr(i, "nlist")}
         )
 
     @nlist.setter
@@ -490,7 +490,7 @@ class Simulation(hoomd.simulation.Simulation):
         if not issubclass(
             self._thermostat, hoomd.md.methods.thermostats.Thermostat
         ):
-            raise ValueError(
+            raise TypeError(
                 f"Invalid thermostat. Please choose from: {HOOMDThermostats}"
             )
         self._thermostat = thermostat
@@ -536,7 +536,7 @@ class Simulation(hoomd.simulation.Simulation):
         """
         forces = self._pair_force()
         for force in forces:
-            for k in force.params.keys():
+            for k in force.params:
                 if type_filter and k not in type_filter:
                     continue
                 try:
@@ -563,7 +563,7 @@ class Simulation(hoomd.simulation.Simulation):
         """
         forces = self._pair_force()
         for force in forces:
-            for k in force.params.keys():
+            for k in force.params:
                 if type_filter and k not in type_filter:
                     continue
                 try:
@@ -586,7 +586,7 @@ class Simulation(hoomd.simulation.Simulation):
         """
         required_thermostat_kwargs = {}
         for k in inspect.signature(self.thermostat).parameters:
-            if k not in thermostat_kwargs.keys():
+            if k not in thermostat_kwargs:
                 raise ValueError(
                     f"Missing required parameter {k} for thermostat."
                 )
@@ -618,7 +618,7 @@ class Simulation(hoomd.simulation.Simulation):
         if not self.integrator:  # Integrator and method not yet created
             self.integrator = hoomd.md.Integrator(
                 dt=self.dt,
-                integrate_rotational_dof=(True if self.constraint else False),
+                integrate_rotational_dof=(bool(self.constraint)),
             )
             if self._rigid_constraint:
                 self.integrator.rigid = self._rigid_constraint
