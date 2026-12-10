@@ -1027,11 +1027,11 @@ class DPD(BaseHOOMDForcefield):
         forces = []
         # Bonds
         bond = hoomd.md.bond.Harmonic()
-        bond.params["_A-_A"] = {"k": self.bond_k, "r0": self.bond_r0}
+        bond.params[self.bond_type] = {"k": self.bond_k, "r0": self.bond_r0}
         # Angles
         if all([self.angle_k, self.angle_theta0]):
             angle = hoomd.md.angle.Harmonic()
-            angle.params["_A-_A-_A"] = {
+            angle.params[self.angle_type] = {
                 "k": self.angle_k,
                 "t0": self.angle_theta0,
             }
@@ -1040,7 +1040,7 @@ class DPD(BaseHOOMDForcefield):
         dpd = hoomd.md.pair.DPD(
             nlist=nlist, kT=self.kT, default_r_cut=self.r_cut
         )
-        dpd.params[("_A", "_A")] = {"A": self.A, "gamma": self.gamma}
+        dpd.params[self.pair] = {"A": self.A, "gamma": self.gamma}
         forces.append(dpd)
         forces.append(bond)
         if all([self.angle_k, self.angle_theta0]):
