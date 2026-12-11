@@ -26,6 +26,7 @@ from .forcefields import (
     TableForcefield,
 )
 from .polymers import (
+    P3HT,
     PEEK,
     PEKK,
     PPS,
