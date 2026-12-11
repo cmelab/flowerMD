@@ -1004,7 +1004,7 @@ class DPD(BaseHOOMDForcefield):
 
     ::
 
-        ff = BeadSpring(r_cut=2.5,
+        ff = DPD(r_cut=2.5,
                 beads=["A","B"],
                 bonds={"A-A": dict(r0=1.1, k=300), "A-B": dict(r0=1.1, k=300)},
                 angles={"A-A-A": dict(t0=2.0, k=200),
