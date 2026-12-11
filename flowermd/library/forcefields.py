@@ -967,8 +967,14 @@ class DPD(BaseHOOMDForcefield):
 
     Parameters
     ----------
+    A : int, required
+        DPD pair-wise drag force coefficient
+    gamma : int, required
+        DPD pair-wise random force coefficient
+    kT : float, required
+        Temperature used in pair-wise drag force
     r_cut : float, required
-        The cutoff radius for the LJ potential.
+        Cut off radius for pair interactions
     beads : list, required
         A dictionary of string bead types.
     bonds : dict, default None
