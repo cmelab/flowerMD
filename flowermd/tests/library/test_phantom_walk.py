@@ -48,9 +48,12 @@ class TestPhantomWalkSimulation(BaseTest):
         )
 
         dpd_ff = DPD(
-            A=25000, gamma=800, kT=1.5, r_cut=1.5,     
+            A=25000,
+            gamma=800,
+            kT=1.5,
+            r_cut=1.5,
             beads=["_A"],
-            bonds={"_A-_A":{"k":25000,"r0":1.0}}
+            bonds={"_A-_A": {"k": 25000, "r0": 1.0}},
         )
 
         PhantomWalk(
@@ -89,9 +92,12 @@ class TestPhantomWalkSimulation(BaseTest):
         )
 
         dpd_ff = DPD(
-            A=25000, gamma=800, kT=1.5, r_cut=1.5,     
+            A=25000,
+            gamma=800,
+            kT=1.5,
+            r_cut=1.5,
             beads=["_A"],
-            bonds={"_A-_A":{"k":25000,"r0":1.0}}
+            bonds={"_A-_A": {"k": 25000, "r0": 1.0}},
         )
 
         sim = Simulation(

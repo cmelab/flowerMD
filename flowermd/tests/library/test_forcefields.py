@@ -129,9 +129,12 @@ class TestForceFields:
 
     def test_DPD(self):
         ff = DPD(
-            A=2000, gamma=1000, kT=1.0, r_cut=1.05,
+            A=2000,
+            gamma=1000,
+            kT=1.0,
+            r_cut=1.05,
             beads=["_A"],
-            bonds={"_A-_A":{"k":2000,"r0":1.0}}
+            bonds={"_A-_A": {"k": 2000, "r0": 1.0}},
         )
 
         assert isinstance(ff.hoomd_forces[0], hoomd.md.pair.pair.DPD)
@@ -156,8 +159,8 @@ class TestForceFields:
             kT=1.0,
             r_cut=1.05,
             beads=["_C"],
-            bonds={"_C-_C":{"k":2000,"r0":1.0}},
-            angles={"_C-_C-_C":{"k":20,"t0":2.0}},
+            bonds={"_C-_C": {"k": 2000, "r0": 1.0}},
+            angles={"_C-_C-_C": {"k": 20, "t0": 2.0}},
         )
 
         assert isinstance(ff.hoomd_forces[0], hoomd.md.pair.pair.DPD)
