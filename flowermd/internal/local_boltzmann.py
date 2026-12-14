@@ -527,7 +527,7 @@ def _plan(terms, junctions, max_sep, clash_window=None):
     return steps
 
 
-def relax_bonded(xyz, terms, tolerance=1.0):
+def relax_bonded(xyz, terms, tolerance=0.1):
     """Minimize a chain under its force field's bonded terms with OpenMM.
 
     Only the bonds, angles and proper and improper torsions are kept, so
@@ -543,7 +543,7 @@ def relax_bonded(xyz, terms, tolerance=1.0):
     terms : dict, required
         Tables as returned by `flowermd.internal.all_atom_dpd.openff_terms`
         or `flowermd.internal.all_atom_dpd.gmso_terms`.
-    tolerance : float, default 1.0
+    tolerance : float, default 0.1
         OpenMM's force tolerance (kJ/(mol nm)).
 
     Returns
