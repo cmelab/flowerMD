@@ -12,10 +12,13 @@ from gmso.core.topology import Topology
 from gmso.external.convert_mbuild import from_mbuild, to_mbuild
 from gmso.parameterization import apply
 from grits import CG_Compound
+
 try:
-    from mbuild.lib.recipes import Polymer as mbPolymer 
+    from mbuild.lib.recipes import Polymer as mbPolymer
 except ImportError:
-    from mbuild import Polymer as mbPolymer #use mbuild 2.0 if installed, temp try/except for PhantomWalk
+    from mbuild import (
+        Polymer as mbPolymer,  # use mbuild 2.0 if installed, temp try/except for PhantomWalk
+    )
 
 from flowermd.base import BaseHOOMDForcefield, BaseXMLForcefield
 from flowermd.internal import check_return_iterable
