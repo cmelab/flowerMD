@@ -27,5 +27,3 @@ dependencies:
   - cmeutils >=1.3
   - pip:
       - build
-      - "gmso @ git+https://github.com/mosdef-hub/gmso"
-      - "mbuild @ git+https://github.com/mosdef-hub/mbuild@develop"
