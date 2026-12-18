@@ -228,7 +228,6 @@ class RandomWalk(System):
         if self.identify_connections:
             top.identify_connections()
         self.gmso_system = top
-        return None
 
     def _walk_positions(self, system, box_lengths, rng):
         """Positions (nm) of every particle in `system`, one row each."""

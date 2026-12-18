@@ -3,7 +3,6 @@
 import gmso
 import mbuild as mb
 import numpy as np
-import pytest
 import unyt as u
 
 from flowermd.library import LJChain, RandomWalk
@@ -29,7 +28,9 @@ def _make_cg_dendrimer(generations: int = 3) -> mb.Compound:
         bname = "_B" if gen < generations else "_A"
         for parent in frontier:
             for _ in range(n_children):
-                bead = mb.Compound(name=bname, pos=[0.0, 0.0, 0.0], element=None)
+                bead = mb.Compound(
+                    name=bname, pos=[0.0, 0.0, 0.0], element=None
+                )
                 bead.mass = 1.0
                 comp.add(bead)
                 comp.add_bond((parent, bead))
@@ -38,7 +39,9 @@ def _make_cg_dendrimer(generations: int = 3) -> mb.Compound:
     return comp
 
 
-def _make_branched_comb(backbone_len: int = 10, arm_len: int = 4) -> mb.Compound:
+def _make_branched_comb(
+    backbone_len: int = 10, arm_len: int = 4
+) -> mb.Compound:
     """Build a branched comb CG polymer with side arms on odd backbone beads."""
     comp = mb.Compound(name="cg_comb")
     backbone = []
