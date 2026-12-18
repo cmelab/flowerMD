@@ -25,6 +25,92 @@ from flowermd.utils import (
 )
 
 
+def _extract_compound_arrays(template):
+    """Extract flat SoA arrays from a Compound, Molecule, or array dict."""
+    if isinstance(template, dict):
+        return template
+    if isinstance(template, Molecule):
+        if len(template.molecules) != 1:
+            raise ValueError(
+                "Template Molecule in a (template, count) pair must contain "
+                f"exactly 1 prototype molecule, got {len(template.molecules)}."
+            )
+        comp = template.molecules[0]
+    elif isinstance(template, mb.Compound):
+        comp = template
+    else:
+        raise MoleculeLoadError(
+            msg=f"Unsupported template type {type(template)}. "
+            "Expected mb.Compound, flowermd.Molecule, or array dict."
+        )
+
+    if hasattr(comp, "to_arrays"):
+        arrs = comp.to_arrays()
+        masses = arrs["masses"].copy()
+        if np.any(np.isnan(masses)):
+            for i, p in enumerate(comp.particles()):
+                if np.isnan(masses[i]):
+                    m = getattr(p, "mass", None)
+                    if m is not None:
+                        masses[i] = float(m)
+            arrs = dict(arrs)
+            arrs["masses"] = masses
+        return arrs
+
+    particles = list(comp.particles())
+    n = len(particles)
+    positions = np.empty((n, 3), dtype=np.float64)
+    name_ids = np.empty(n, dtype=np.int32)
+    elements = np.zeros(n, dtype=np.uint8)
+    charges = np.zeros(n, dtype=np.float32)
+    masses = np.full(n, np.nan, dtype=np.float32)
+
+    names = []
+    name_to_id = {}
+    idx_map = {}
+    for i, p in enumerate(particles):
+        idx_map[p] = i
+        positions[i] = p._pos
+        nid = name_to_id.get(p.name)
+        if nid is None:
+            nid = len(names)
+            name_to_id[p.name] = nid
+            names.append(p.name)
+        name_ids[i] = nid
+        el = p.element
+        if el is not None:
+            z = getattr(el, "atomic_number", 0) or 0
+            if 0 < z < 256:
+                elements[i] = z
+            if getattr(el, "mass", None) is not None:
+                masses[i] = float(el.mass)
+        if np.isnan(masses[i]) and getattr(p, "mass", None) is not None:
+            masses[i] = float(p.mass)
+        if p.charge:
+            charges[i] = float(p.charge)
+
+    bond_pairs = [
+        (idx_map[b[0]], idx_map[b[1]])
+        for b in comp.bonds()
+        if b[0] in idx_map and b[1] in idx_map
+    ]
+    bonds = (
+        np.asarray(bond_pairs, dtype=np.int32)
+        if bond_pairs
+        else np.empty((0, 2), dtype=np.int32)
+    )
+    return {
+        "positions": positions,
+        "names": names,
+        "name_ids": name_ids,
+        "elements": elements,
+        "charges": charges,
+        "masses": masses,
+        "bonds": bonds,
+        "box": comp.box,
+    }
+
+
 class System(ABC):
     """
     Base class from which other systems inherit.
@@ -73,12 +159,32 @@ class System(ABC):
         self,
         molecules,
         base_units: dict = None,  # noqa: RUF013
+        use_soa: bool = False,
         **kwargs,
     ):
-        self._molecules = check_return_iterable(molecules)
-        self.identify_connections = getattr(
-            self._molecules[0], "identify_connections", True
-        )
+        if (
+            isinstance(molecules, tuple)
+            and len(molecules) == 2
+            and isinstance(molecules[1], (int, np.integer))
+        ):
+            self._molecules = [molecules]
+        else:
+            self._molecules = check_return_iterable(molecules)
+        first_mol = self._molecules[0]
+        if (
+            isinstance(first_mol, tuple)
+            and len(first_mol) == 2
+            and isinstance(first_mol[1], (int, np.integer))
+        ):
+            self.identify_connections = getattr(
+                first_mol[0], "identify_connections", True
+            )
+        else:
+            self.identify_connections = getattr(
+                first_mol, "identify_connections", True
+            )
+        self.use_soa = bool(use_soa)
+        self._soa_templates = []
         self.all_molecules = []
         self.gmso_system = None
         # a copy: System fills in the reference values it derives
@@ -96,7 +202,29 @@ class System(ABC):
         self.n_mol_types = 0
         self._mol_type_idx = []
         for mol_item in self._molecules:
-            if isinstance(mol_item, Molecule):
+            if (
+                isinstance(mol_item, tuple)
+                and len(mol_item) == 2
+                and isinstance(mol_item[1], (int, np.integer))
+            ):
+                tmpl_obj, count = mol_item[0], int(mol_item[1])
+                self._soa_templates.append(
+                    (_extract_compound_arrays(tmpl_obj), count)
+                )
+                self.use_soa = True
+                if isinstance(tmpl_obj, Molecule) and tmpl_obj.force_field:
+                    if isinstance(tmpl_obj.force_field, BaseHOOMDForcefield):
+                        self._hoomd_forcefield.extend(
+                            tmpl_obj.force_field.hoomd_forces
+                        )
+                    elif isinstance(tmpl_obj.force_field, BaseXMLForcefield):
+                        self._gmso_forcefields_dict[str(self.n_mol_types)] = (
+                            tmpl_obj.force_field.gmso_ff
+                        )
+                    elif isinstance(tmpl_obj.force_field, list):
+                        self._hoomd_forcefield.extend(tmpl_obj.force_field)
+                self.n_mol_types += 1
+            elif isinstance(mol_item, Molecule):
                 # keep track of molecule types indices to assign to sites
                 # before applying forcefield
                 self._mol_type_idx.extend(
@@ -151,21 +279,35 @@ class System(ABC):
     @property
     def n_molecules(self):
         """Total number of molecules in the system."""
+        if self._soa_templates:
+            return sum(count for _, count in self._soa_templates)
         return len(self.all_molecules)
 
     @property
     def n_particles(self):
         """Total number of particles in the system."""
-        if self.gmso_system:
+        if self.gmso_system is not None:
             return self.gmso_system.n_sites
-        else:
-            return sum(mol.n_particles for mol in self.all_molecules)
+        if self._soa_templates:
+            return sum(
+                len(arrs["name_ids"]) * count
+                for arrs, count in self._soa_templates
+            )
+        return sum(mol.n_particles for mol in self.all_molecules)
 
     @property
     def mass(self):
         """Total mass of the system in amu."""
-        if self.gmso_system:
+        if self.gmso_system is not None:
+            if hasattr(self.gmso_system, "masses"):
+                return float(np.nansum(self.gmso_system.masses)) * u.Unit("amu")
             return sum(site.mass.to("amu") for site in self.gmso_system.sites)
+        if self._soa_templates:
+            total = sum(
+                float(np.nansum(arrs["masses"])) * count
+                for arrs, count in self._soa_templates
+            )
+            return total * u.Unit("amu")
         return sum(mol.mass * u.Unit("amu") for mol in self.all_molecules)
 
     @property
@@ -422,7 +564,14 @@ class System(ABC):
 
     def _convert_to_gmso(self):
         """Convert the mbuild system to a gmso system."""
-        topology = from_mbuild(self.system)
+        if self.gmso_system is not None:
+            return self.gmso_system
+        if self.use_soa:
+            from gmso.core.soa_topology import SoATopology
+
+            topology = SoATopology.from_mbuild(self.system)
+        else:
+            topology = from_mbuild(self.system)
         if self.identify_connections:
             topology.identify_connections()
         return topology

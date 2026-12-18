@@ -104,6 +104,7 @@ class RandomWalk(System):
         base_units={},
         seed=12345,
         unique_molecules=True,
+        use_soa: bool = False,
         **kwargs,
     ):
         if not isinstance(density, u.array.unyt_quantity):
@@ -117,7 +118,12 @@ class RandomWalk(System):
         self.seed = seed
         self.unique_molecules = unique_molecules
         self.bond_length = bond_length
-        super().__init__(molecules=molecules, base_units=base_units, **kwargs)
+        super().__init__(
+            molecules=molecules,
+            base_units=base_units,
+            use_soa=use_soa,
+            **kwargs,
+        )
 
     def _build_system(self, **kwargs):
         mass_density = u.Unit("kg") / u.Unit("m**3")
@@ -140,6 +146,30 @@ class RandomWalk(System):
 
         box_lengths = target_box.to_value("nm")
         rng = np.random.default_rng(self.seed)
+
+        if self.use_soa and self._soa_templates:
+            import gmso
+            from gmso.core.soa_topology import SoATopology
+
+            templates = [arrs for arrs, _ in self._soa_templates]
+            counts = [count for _, count in self._soa_templates]
+            soa_top = SoATopology.from_replicated_arrays(
+                templates,
+                counts,
+                box=gmso.Box(box_lengths),
+            )
+            soa_top.positions = random_walk_positions_from_bonds(
+                bonds=soa_top.bond_members,
+                n_particles=soa_top.n_sites,
+                bond_length=self.bond_length,
+                box_lengths=box_lengths,
+                rng=rng,
+            )
+            if self.identify_connections:
+                soa_top.identify_connections()
+            self.gmso_system = soa_top
+            return None
+
         system = mb.Compound()
         system.add(self.all_molecules)
 
