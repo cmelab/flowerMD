@@ -283,6 +283,8 @@ class LJChain(Polymer):
 
     """
 
+    _replicate_templates = True
+
     def __init__(
         self,
         lengths,
@@ -369,6 +371,8 @@ class EllipsoidChain(Polymer):
         mixtures. This helps improve performance
         for large systems.
     """
+
+    _replicate_templates = True
 
     def __init__(
         self,
@@ -458,6 +462,8 @@ class EllipsoidChainRand(Polymer):
         mixtures. This helps improve performance
         for large systems.
     """
+
+    _replicate_templates = False
 
     def __init__(
         self,
