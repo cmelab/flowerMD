@@ -1,6 +1,7 @@
 import freud
-import networkx as nx
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 
 def compute_closest_rdf(sim, bins=100, r_max=1.0):
@@ -54,51 +55,82 @@ def random_walk_positions_from_bonds(
     if rng is None:
         rng = np.random.default_rng()
 
-    bonds = np.asarray(bonds, dtype=int)
+    bonds = np.asarray(bonds, dtype=np.int32)
     box_lengths = np.broadcast_to(
         np.asarray(box_lengths, dtype=float), (3,)
     ).copy()
 
-    graph = nx.Graph()
-    graph.add_nodes_from(range(n_particles))
-    graph.add_edges_from(bonds)
+    positions = np.empty((n_particles, 3), dtype=np.float64)
+    if n_particles == 0:
+        return positions
 
-    components = list(nx.connected_components(graph))
-    roots = np.array([min(comp) for comp in components])
+    if bonds.size == 0:
+        positions[:] = rng.uniform(
+            buffer, box_lengths - buffer, size=(n_particles, 3)
+        )
+        positions %= box_lengths
+        positions -= box_lengths / 2
+        return positions
 
-    depth = np.full(n_particles, -1, dtype=int)
-    parent = np.full(n_particles, -1, dtype=int)
+    bonds = bonds.reshape(-1, 2)
+    rows = np.concatenate([bonds[:, 0], bonds[:, 1]])
+    cols = np.concatenate([bonds[:, 1], bonds[:, 0]])
+    adj = coo_matrix(
+        (np.ones(rows.shape[0], dtype=np.int8), (rows, cols)),
+        shape=(n_particles, n_particles),
+    ).tocsr()
+
+    n_comp, labels = connected_components(adj, directed=False)
+    roots = np.full(n_comp, n_particles, dtype=np.int32)
+    np.minimum.at(roots, labels, np.arange(n_particles, dtype=np.int32))
+
+    depth = np.full(n_particles, -1, dtype=np.int32)
     depth[roots] = 0
-    for root in roots:
-        for p, c in nx.bfs_edges(graph, root):
-            depth[c] = depth[p] + 1
-            parent[c] = p
-
-    positions = np.empty((n_particles, 3))
     positions[roots] = rng.uniform(
         buffer, box_lengths - buffer, size=(len(roots), 3)
     )
 
-    for d in range(1, depth.max() + 1):
-        children = np.where(depth == d)[0]
-        if len(children) == 0:
-            continue
-        parents = parent[children]
+    indptr = adj.indptr
+    indices = adj.indices
+    frontier = roots
+    d = 1
 
-        theta = rng.uniform(0, 2 * np.pi, size=len(children))
-        phi = np.arccos(rng.uniform(-1, 1, size=len(children)))
-        step = (
-            np.column_stack(
-                [
-                    np.sin(phi) * np.cos(theta),
-                    np.sin(phi) * np.sin(theta),
-                    np.cos(phi),
-                ]
-            )
-            * bond_length
+    while frontier.size > 0:
+        starts = indptr[frontier]
+        counts = indptr[frontier + 1] - starts
+        total_edges = int(counts.sum())
+        if total_edges == 0:
+            break
+
+        parents_rep = np.repeat(frontier, counts)
+        group_starts = np.cumsum(counts, dtype=np.int64) - counts
+        nbr_pos = np.repeat(starts - group_starts, counts) + np.arange(
+            total_edges, dtype=np.int64
         )
+        nbrs = indices[nbr_pos]
 
-        positions[children] = positions[parents] + step
+        unvisited = depth[nbrs] == -1
+        if not np.any(unvisited):
+            break
+
+        cand_nbrs = nbrs[unvisited]
+        cand_parents = parents_rep[unvisited]
+        u_nbrs, first_idx = np.unique(cand_nbrs, return_index=True)
+        u_parents = cand_parents[first_idx]
+
+        depth[u_nbrs] = d
+        n_step = len(u_nbrs)
+        theta = rng.uniform(0.0, 2.0 * np.pi, size=n_step)
+        cos_phi = rng.uniform(-1.0, 1.0, size=n_step)
+        sin_phi = np.sqrt(1.0 - cos_phi * cos_phi)
+        step = np.empty((n_step, 3), dtype=np.float64)
+        step[:, 0] = sin_phi * np.cos(theta) * bond_length
+        step[:, 1] = sin_phi * np.sin(theta) * bond_length
+        step[:, 2] = cos_phi * bond_length
+
+        positions[u_nbrs] = positions[u_parents] + step
+        frontier = u_nbrs
+        d += 1
 
     positions %= box_lengths
     positions -= box_lengths / 2

@@ -25,6 +25,126 @@ from flowermd.utils import (
 )
 
 
+def _is_template_count_pair(obj):
+    """Return True if ``obj`` is a ``(template, count)`` specification."""
+    return (
+        isinstance(obj, tuple)
+        and len(obj) == 2
+        and isinstance(obj[1], (int, np.integer))
+    )
+
+
+def _mass_in_amu(mass):
+    """Convert a scalar or unyt mass value to a float in amu."""
+    if mass is None:
+        return np.nan
+    if hasattr(mass, "to_value"):
+        return float(mass.to_value("amu"))
+    return float(mass)
+
+
+def _extract_compound_arrays(template):
+    """Extract flat SoA arrays from a Compound, Molecule, or array dict."""
+    if isinstance(template, dict):
+        return template
+    if isinstance(template, Molecule):
+        specs = template._template_specs()
+        total_mols = sum(c for _, c in specs)
+        if total_mols != 1:
+            raise ValueError(
+                "Template Molecule in a (template, count) pair must contain "
+                f"exactly 1 prototype molecule, got {total_mols}."
+            )
+        comp = specs[0][0]
+    elif isinstance(template, mb.Compound):
+        comp = template
+    else:
+        raise MoleculeLoadError(
+            msg=f"Unsupported template type {type(template)}. "
+            "Expected mb.Compound, flowermd.Molecule, or array dict."
+        )
+
+    if hasattr(comp, "to_arrays"):
+        arrs = comp.to_arrays()
+        masses = arrs["masses"].copy()
+        if np.any(np.isnan(masses)):
+            for i, p in enumerate(comp.particles()):
+                if np.isnan(masses[i]):
+                    m = getattr(p, "mass", None)
+                    if m is not None:
+                        masses[i] = _mass_in_amu(m)
+            arrs = dict(arrs)
+            arrs["masses"] = masses
+        return arrs
+
+    particles = list(comp.particles())
+    n = len(particles)
+    positions = np.empty((n, 3), dtype=np.float64)
+    name_ids = np.empty(n, dtype=np.int32)
+    elements = np.zeros(n, dtype=np.uint8)
+    charges = np.zeros(n, dtype=np.float32)
+    masses = np.full(n, np.nan, dtype=np.float32)
+
+    names = []
+    name_to_id = {}
+    idx_map = {}
+    for i, p in enumerate(particles):
+        idx_map[p] = i
+        positions[i] = p._pos
+        nid = name_to_id.get(p.name)
+        if nid is None:
+            nid = len(names)
+            name_to_id[p.name] = nid
+            names.append(p.name)
+        name_ids[i] = nid
+        el = p.element
+        if el is not None:
+            z = getattr(el, "atomic_number", 0) or 0
+            if 0 < z < 256:
+                elements[i] = z
+            if getattr(el, "mass", None) is not None:
+                masses[i] = _mass_in_amu(el.mass)
+        if np.isnan(masses[i]) and getattr(p, "mass", None) is not None:
+            masses[i] = _mass_in_amu(p.mass)
+        if p.charge:
+            charges[i] = float(p.charge)
+
+    bond_pairs = [
+        (idx_map[b[0]], idx_map[b[1]])
+        for b in comp.bonds()
+        if b[0] in idx_map and b[1] in idx_map
+    ]
+    bonds = (
+        np.asarray(bond_pairs, dtype=np.int32)
+        if bond_pairs
+        else np.empty((0, 2), dtype=np.int32)
+    )
+    return {
+        "positions": positions,
+        "names": names,
+        "name_ids": name_ids,
+        "elements": elements,
+        "charges": charges,
+        "masses": masses,
+        "bonds": bonds,
+        "box": comp.box,
+    }
+
+
+def _template_n_particles(tmpl):
+    """Return the number of particles in a Compound or array dict template."""
+    if isinstance(tmpl, dict):
+        return len(tmpl["name_ids"])
+    return tmpl.n_particles
+
+
+def _template_mass(tmpl):
+    """Return the mass in amu of a Compound or array dict template."""
+    if isinstance(tmpl, dict):
+        return float(np.nansum(tmpl["masses"]))
+    return float(tmpl.mass)
+
+
 class System(ABC):
     """
     Base class from which other systems inherit.
@@ -75,11 +195,22 @@ class System(ABC):
         base_units: dict = None,  # noqa: RUF013
         **kwargs,
     ):
-        self._molecules = check_return_iterable(molecules)
-        self.identify_connections = getattr(
-            self._molecules[0], "identify_connections", True
-        )
-        self.all_molecules = []
+        if _is_template_count_pair(molecules):
+            self._molecules = [molecules]
+        else:
+            self._molecules = check_return_iterable(molecules)
+        first_mol = self._molecules[0]
+        if _is_template_count_pair(first_mol):
+            self.identify_connections = getattr(
+                first_mol[0], "identify_connections", True
+            )
+        else:
+            self.identify_connections = getattr(
+                first_mol, "identify_connections", True
+            )
+        self._template_specs = []
+        self._all_molecules_cache = None
+        self._system = None
         self.gmso_system = None
         # a copy: System fills in the reference values it derives
         self._reference_values = (base_units or {}).copy()
@@ -92,44 +223,62 @@ class System(ABC):
         self._ff_kwargs = {}
         self.auto_scale = False
 
-        # Collecting all molecules
+        # Collecting all molecules without eager Compound cloning
         self.n_mol_types = 0
-        self._mol_type_idx = []
+        self._mol_type_counts = []
+        self._mol_type_idx_cache = None
         for mol_item in self._molecules:
-            if isinstance(mol_item, Molecule):
-                # keep track of molecule types indices to assign to sites
-                # before applying forcefield
-                self._mol_type_idx.extend(
-                    [self.n_mol_types] * mol_item.n_particles
+            if _is_template_count_pair(mol_item):
+                tmpl_obj, count = mol_item[0], int(mol_item[1])
+                if isinstance(tmpl_obj, Molecule):
+                    specs = tmpl_obj._template_specs()
+                    total_mols = sum(c for _, c in specs)
+                    if total_mols != 1:
+                        raise ValueError(
+                            "Template Molecule in a (template, count) pair must "
+                            f"contain exactly 1 prototype molecule, got {total_mols}."
+                        )
+                    proto = specs[0][0]
+                    self._template_specs.append((proto, count))
+                    self._mol_type_counts.append(
+                        (self.n_mol_types, proto.n_particles * count)
+                    )
+                    self._register_molecule_forcefield(tmpl_obj)
+                elif isinstance(tmpl_obj, (mb.Compound, dict)):
+                    self._template_specs.append((tmpl_obj, count))
+                    self._mol_type_counts.append(
+                        (
+                            self.n_mol_types,
+                            _template_n_particles(tmpl_obj) * count,
+                        )
+                    )
+                else:
+                    raise MoleculeLoadError(
+                        msg=f"Unsupported template type {type(tmpl_obj)}. "
+                        "Expected mb.Compound, flowermd.Molecule, or array dict."
+                    )
+                self.n_mol_types += 1
+            elif isinstance(mol_item, Molecule):
+                self._mol_type_counts.append(
+                    (self.n_mol_types, mol_item.n_particles)
                 )
-                self.all_molecules.extend(mol_item.molecules)
-                # if ff is provided in the Molecule class use that as the ff
-                if mol_item.force_field:
-                    if isinstance(mol_item.force_field, BaseHOOMDForcefield):
-                        self._hoomd_forcefield.extend(
-                            mol_item.force_field.hoomd_forces
-                        )
-                    elif isinstance(mol_item.force_field, BaseXMLForcefield):
-                        self._gmso_forcefields_dict[str(self.n_mol_types)] = (
-                            mol_item.force_field.gmso_ff
-                        )
-                    elif isinstance(mol_item.force_field, list):
-                        self._hoomd_forcefield.extend(mol_item.force_field)
+                self._template_specs.extend(mol_item._template_specs())
+                self._register_molecule_forcefield(mol_item)
                 self.n_mol_types += 1
             elif isinstance(mol_item, mb.Compound):
                 mol_item.name = str(self.n_mol_types)
-                self.all_molecules.append(mol_item)
-                self._mol_type_idx.extend(
-                    [self.n_mol_types] * mol_item.n_particles
+                self._template_specs.append((mol_item, 1))
+                self._mol_type_counts.append(
+                    (self.n_mol_types, mol_item.n_particles)
                 )
                 self.n_mol_types += 1
             elif isinstance(mol_item, list):
                 for sub_mol in mol_item:
                     if isinstance(sub_mol, mb.Compound):
                         sub_mol.name = str(self.n_mol_types)
-                        self.all_molecules.append(sub_mol)
-                        self._mol_type_idx.extend(
-                            [self.n_mol_types] * sub_mol.n_particles
+                        self._template_specs.append((sub_mol, 1))
+                        self._mol_type_counts.append(
+                            (self.n_mol_types, sub_mol.n_particles)
                         )
                     else:
                         raise MoleculeLoadError(
@@ -139,10 +288,94 @@ class System(ABC):
                         )
                 self.n_mol_types += 1
 
-        # Create mBuild system
-        self.system = self._build_system(**kwargs)
-        # Create GMSO topology
-        self.gmso_system = self._convert_to_gmso()
+        # Create system and GMSO topology
+        self._system = self._build_system(**kwargs)
+        if self.gmso_system is None:
+            self.gmso_system = self._convert_to_gmso()
+
+    def _register_molecule_forcefield(self, mol_item):
+        """Register forcefield attached to a Molecule instance."""
+        if not mol_item.force_field:
+            return
+        if isinstance(mol_item.force_field, BaseHOOMDForcefield):
+            self._hoomd_forcefield.extend(mol_item.force_field.hoomd_forces)
+        elif isinstance(mol_item.force_field, BaseXMLForcefield):
+            self._gmso_forcefields_dict[str(self.n_mol_types)] = (
+                mol_item.force_field.gmso_ff
+            )
+        elif isinstance(mol_item.force_field, list):
+            self._hoomd_forcefield.extend(mol_item.force_field)
+
+    @property
+    def _mol_type_idx(self):
+        """Per-site molecule type index list, materialized lazily."""
+        if self._mol_type_idx_cache is None:
+            idx_list = []
+            for mol_type, n_part in self._mol_type_counts:
+                idx_list.extend([mol_type] * n_part)
+            self._mol_type_idx_cache = idx_list
+        return self._mol_type_idx_cache
+
+    @_mol_type_idx.setter
+    def _mol_type_idx(self, value):
+        self._mol_type_idx_cache = value
+
+    @property
+    def all_molecules(self):
+        """List of materialized mBuild Compound instances in the system."""
+        if self._all_molecules_cache is None:
+            mols = []
+            for mol_item in self._molecules:
+                if _is_template_count_pair(mol_item):
+                    tmpl_obj, count = mol_item[0], int(mol_item[1])
+                    if isinstance(tmpl_obj, Molecule):
+                        proto = tmpl_obj.molecules[0]
+                    elif isinstance(tmpl_obj, mb.Compound):
+                        proto = tmpl_obj
+                    else:
+                        raise TypeError(
+                            "Cannot materialize mb.Compound instances from a "
+                            f"{type(tmpl_obj).__name__} template."
+                        )
+                    if count > 0:
+                        mols.append(proto)
+                        for _ in range(count - 1):
+                            mols.append(mb.clone(proto))
+                elif isinstance(mol_item, Molecule):
+                    mols.extend(mol_item.molecules)
+                elif isinstance(mol_item, mb.Compound):
+                    mols.append(mol_item)
+                elif isinstance(mol_item, list):
+                    mols.extend(mol_item)
+            self._all_molecules_cache = mols
+        return self._all_molecules_cache
+
+    @all_molecules.setter
+    def all_molecules(self, value):
+        self._all_molecules_cache = value
+
+    @property
+    def system(self):
+        """The mBuild Compound representation of the system, built lazily if needed."""
+        if self._system is None and self.gmso_system is not None:
+            comp = mb.Compound()
+            comp.add(self.all_molecules)
+            if hasattr(self.gmso_system, "positions"):
+                pos = self.gmso_system.positions
+                if hasattr(pos, "to_value"):
+                    pos = pos.to_value("nm")
+                comp.xyz = pos
+            if self.gmso_system.box is not None:
+                comp.box = mb.Box(
+                    lengths=self.gmso_system.box.lengths.to_value("nm"),
+                    angles=self.gmso_system.box.angles.to_value("degree"),
+                )
+            self._system = comp
+        return self._system
+
+    @system.setter
+    def system(self, value):
+        self._system = value
 
     @abstractmethod
     def _build_system(self):
@@ -151,21 +384,38 @@ class System(ABC):
     @property
     def n_molecules(self):
         """Total number of molecules in the system."""
+        if self._template_specs:
+            return sum(count for _, count in self._template_specs)
         return len(self.all_molecules)
 
     @property
     def n_particles(self):
         """Total number of particles in the system."""
-        if self.gmso_system:
+        if self.gmso_system is not None:
             return self.gmso_system.n_sites
-        else:
-            return sum(mol.n_particles for mol in self.all_molecules)
+        if self._template_specs:
+            return sum(
+                _template_n_particles(tmpl) * count
+                for tmpl, count in self._template_specs
+            )
+        return sum(mol.n_particles for mol in self.all_molecules)
 
     @property
     def mass(self):
         """Total mass of the system in amu."""
-        if self.gmso_system:
+        if self.gmso_system is not None:
+            if hasattr(self.gmso_system, "masses"):
+                masses = self.gmso_system.masses
+                if hasattr(masses, "to_value"):
+                    masses = masses.to_value("amu")
+                return float(np.nansum(masses)) * u.Unit("amu")
             return sum(site.mass.to("amu") for site in self.gmso_system.sites)
+        if self._template_specs:
+            total = sum(
+                _template_mass(tmpl) * count
+                for tmpl, count in self._template_specs
+            )
+            return total * u.Unit("amu")
         return sum(mol.mass * u.Unit("amu") for mol in self.all_molecules)
 
     @property
@@ -178,8 +428,14 @@ class System(ABC):
     @property
     def box(self):
         """The box of the system."""
-        # TODO: Use gmso system here?
-        return self.system.box
+        if self._system is not None:
+            return self._system.box
+        if self.gmso_system is not None and self.gmso_system.box is not None:
+            return mb.Box(
+                lengths=self.gmso_system.box.lengths.to_value("nm"),
+                angles=self.gmso_system.box.angles.to_value("degree"),
+            )
+        return None
 
     @property
     def reference_length(self):
@@ -576,6 +832,13 @@ class System(ABC):
         self.auto_scale = auto_scale
         self._validate_forcefield(force_field)
 
+        import gmso
+
+        if not isinstance(self.gmso_system, gmso.Topology):
+            self.gmso_system = from_mbuild(self.system)
+            if self.identify_connections:
+                self.gmso_system.identify_connections()
+
         if self._gmso_forcefields_dict:
             # assign names to all the gmso sites based on mol_type to
             # match the keys in self._gmso_forcefields_dict before applying ff
@@ -668,6 +931,15 @@ class System(ABC):
                 "Snapshot positions are not wrapped into the primary box image [-L/2, L/2)."
             )
 
+        if self._all_molecules_cache is None:
+            if self.n_particles != positions.shape[0]:
+                raise ValueError(
+                    f"Total particle count mismatch: molecules have "
+                    f"{self.n_particles} beads, positions array has {positions.shape[0]}."
+                )
+            self._update_gmso_positions(positions=positions)
+            return
+
         molecules = self.all_molecules
         n_particles = np.array([mol.n_particles for mol in molecules])
         if n_particles.sum() != positions.shape[0]:
@@ -684,16 +956,25 @@ class System(ABC):
     def _update_gmso_positions(self, positions, unit=u.nm):
         """Vectorized position update for a gmso.Topology."""
         gmso_system = self.gmso_system
-        sites = list(gmso_system.sites)
-        if len(sites) != positions.shape[0]:
+        if gmso_system.n_sites != positions.shape[0]:
             raise ValueError(
-                f"Site count mismatch: topology has {len(sites)} sites, "
+                f"Site count mismatch: topology has {gmso_system.n_sites} sites, "
                 f"positions array has {positions.shape[0]}."
             )
         unit = (
             self.reference_length if self.reference_length is not None else unit
         )
-        for site, pos in zip(sites, positions):
+        soa = getattr(gmso_system, "_soa", None)
+        if soa is not None:
+            soa.positions = np.ascontiguousarray(
+                (positions * unit).to_value("nm"), dtype=np.float64
+            )
+            return
+        pos_prop = getattr(type(gmso_system), "positions", None)
+        if isinstance(pos_prop, property) and pos_prop.fset is not None:
+            gmso_system.positions = (positions * unit).to_value("nm")
+            return
+        for site, pos in zip(gmso_system.sites, positions):
             site.position = pos * unit
 
     @staticmethod

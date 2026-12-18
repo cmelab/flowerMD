@@ -10,7 +10,7 @@ import unyt as u
 from scipy.spatial.distance import pdist
 
 from flowermd.base.forcefield import BaseAllAtomDPDForcefield
-from flowermd.base.system import System
+from flowermd.base.system import System, _extract_compound_arrays
 from flowermd.internal.local_boltzmann import LocalBoltzmannSampler
 from flowermd.internal.placement import random_chain_conformation
 from flowermd.utils import (
@@ -75,6 +75,49 @@ class mbuildSystem(System):
         return comp
 
 
+def _build_replicated_topology(templates, counts, box):
+    """Build a GMSO topology directly from replicated template arrays."""
+    import gmso
+
+    if hasattr(gmso.Topology, "from_replicated_arrays"):
+        return gmso.Topology.from_replicated_arrays(templates, counts, box=box)
+    from gmso.core.soa_topology import SoATopology
+
+    return SoATopology.from_replicated_arrays(templates, counts, box=box)
+
+
+def _topology_bond_array(top):
+    """Return the (Nb, 2) int32 bond index array for a GMSO topology."""
+    soa = getattr(top, "_soa", None)
+    if soa is not None:
+        return soa.bond_members
+    if hasattr(top, "bond_members"):
+        return top.bond_members
+    idx_map = {s: i for i, s in enumerate(top.sites)}
+    return np.array(
+        [
+            (idx_map[b.connection_members[0]], idx_map[b.connection_members[1]])
+            for b in top.bonds
+        ],
+        dtype=np.int32,
+    )
+
+
+def _set_topology_positions(top, pos_nm):
+    """Assign an (N, 3) position array in nm onto a GMSO topology."""
+    pos_nm = np.ascontiguousarray(pos_nm, dtype=np.float64)
+    soa = getattr(top, "_soa", None)
+    if soa is not None:
+        soa.positions = pos_nm
+        return
+    pos_prop = getattr(type(top), "positions", None)
+    if isinstance(pos_prop, property) and pos_prop.fset is not None:
+        top.positions = pos_nm
+        return
+    for site, pos in zip(top.sites, pos_nm):
+        site.position = pos * u.nm
+
+
 class RandomWalk(System):
     """Places molecules in the system using in a random walk.
 
@@ -117,7 +160,11 @@ class RandomWalk(System):
         self.seed = seed
         self.unique_molecules = unique_molecules
         self.bond_length = bond_length
-        super().__init__(molecules=molecules, base_units=base_units, **kwargs)
+        super().__init__(
+            molecules=molecules,
+            base_units=base_units,
+            **kwargs,
+        )
 
     def _build_system(self, **kwargs):
         mass_density = u.Unit("kg") / u.Unit("m**3")
@@ -140,6 +187,14 @@ class RandomWalk(System):
 
         box_lengths = target_box.to_value("nm")
         rng = np.random.default_rng(self.seed)
+
+        if type(self)._walk_positions is RandomWalk._walk_positions:
+            return self._build_soa_system(
+                box_lengths=box_lengths,
+                buffer=kwargs.get("buffer", 0.0),
+                rng=rng,
+            )
+
         system = mb.Compound()
         system.add(self.all_molecules)
 
@@ -147,6 +202,32 @@ class RandomWalk(System):
         system.xyz = positions
         system.box = mb.box.Box(box_lengths)
         return system
+
+    def _build_soa_system(self, box_lengths, buffer, rng):
+        """Build the topology directly from template arrays and place beads via CSR BFS."""
+        import gmso
+
+        templates = [
+            _extract_compound_arrays(tmpl) for tmpl, _ in self._template_specs
+        ]
+        counts = [count for _, count in self._template_specs]
+        top = _build_replicated_topology(
+            templates,
+            counts,
+            box=gmso.Box(box_lengths),
+        )
+        positions = random_walk_positions_from_bonds(
+            bonds=_topology_bond_array(top),
+            n_particles=top.n_sites,
+            bond_length=self.bond_length,
+            box_lengths=box_lengths,
+            buffer=buffer,
+            rng=rng,
+        )
+        _set_topology_positions(top, positions)
+        if self.identify_connections:
+            top.identify_connections()
+        self.gmso_system = top
 
     def _walk_positions(self, system, box_lengths, rng):
         """Positions (nm) of every particle in `system`, one row each."""

@@ -78,13 +78,50 @@ class Molecule:
         self.identify_connections = identify_connections
         self._mapping = None
         self._mb_molecule = self._load()
-        self._molecules = []
+        self._templates = []
+        self._molecules_cache = None
         self._cg_molecules = []
         self._generate()
-        self.gmso_molecule = self._convert_to_gmso(self._molecules[0])
+        self.gmso_molecule = self._convert_to_gmso(self._first_molecule())
         self._identify_topology_information(self.gmso_molecule)
         if self.force_field:
             self._validate_force_field()
+
+    def _first_molecule(self):
+        """Return the first prototype or materialized molecule."""
+        if self._cg_molecules:
+            return self._cg_molecules[0]
+        if self._molecules_cache is not None:
+            return self._molecules_cache[0]
+        for proto, count in self._templates:
+            if count > 0:
+                return proto
+        raise ValueError("Molecule contains no instances.")
+
+    def _template_specs(self):
+        """Return ``(compound, count)`` pairs without cloning prototypes."""
+        if self._cg_molecules:
+            return [(mol, 1) for mol in self._cg_molecules]
+        if self._molecules_cache is not None:
+            return [(mol, 1) for mol in self._molecules_cache]
+        return [(proto, count) for proto, count in self._templates if count > 0]
+
+    @property
+    def _molecules(self):
+        """Materialized list of mBuild Compound instances."""
+        if self._molecules_cache is None:
+            mols = []
+            for proto, count in self._templates:
+                if count > 0:
+                    mols.append(proto)
+                    for _ in range(count - 1):
+                        mols.append(mb.clone(proto))
+            self._molecules_cache = mols
+        return self._molecules_cache
+
+    @_molecules.setter
+    def _molecules(self, value):
+        self._molecules_cache = value
 
     @property
     def molecules(self):
@@ -106,18 +143,16 @@ class Molecule:
     @property
     def n_particles(self):
         """Total number of particles in all of the molecules."""
-        n_particles = 0
-        for molecule in self.molecules:
-            n_particles += molecule.n_particles
-        return n_particles
+        return sum(
+            proto.n_particles * count for proto, count in self._template_specs()
+        )
 
     @property
     def n_bonds(self):
         """Total number of bonds in all of the molecules."""
-        n_bonds = 0
-        for molecule in self.molecules:
-            n_bonds += molecule.n_bonds
-        return n_bonds
+        return sum(
+            proto.n_bonds * count for proto, count in self._template_specs()
+        )
 
     @property
     def topology_information(self):
@@ -262,9 +297,9 @@ class Molecule:
             mol.rotate(theta=rotate_by, around=np.array([1, 0, 0]))
 
     def _generate(self):
-        """Generate all the molecules by replicating the loaded molecule."""
-        for i in range(self.n_mols):
-            self._molecules.append(self._load())
+        """Record prototype molecule and copy count lazily."""
+        if self._mb_molecule is not None and self.n_mols > 0:
+            self._templates = [(self._mb_molecule, int(self.n_mols))]
 
     def _convert_to_gmso(self, mb_molecule):
         """Convert the mbuild molecule to a GMSO topology."""
@@ -580,15 +615,22 @@ class Polymer(Molecule):
         return chain
 
     def _generate(self):
-        # Polymer's own builder gives identical chains of one length, so build
-        # one and copy it; subclasses may build each chain differently.
-        copy = type(self)._build is Polymer._build
-        for idx, length in enumerate(self.lengths):
-            chain = self._build(length=length)
-            for i in range(self.n_mols[idx]):
-                if i:
-                    chain = mb.clone(chain) if copy else self._build(length)
-                self._molecules.append(chain)
+        # Store one prototype per length lazily when _build is deterministic;
+        # subclasses with stochastic _build materialize each chain eagerly.
+        can_replicate = getattr(
+            self, "_replicate_templates", type(self)._build is Polymer._build
+        )
+        if can_replicate:
+            self._templates = [
+                (self._build(length=length), int(self.n_mols[idx]))
+                for idx, length in enumerate(self.lengths)
+                if self.n_mols[idx] > 0
+            ]
+        else:
+            self._molecules = []
+            for idx, length in enumerate(self.lengths):
+                for _ in range(self.n_mols[idx]):
+                    self._molecules.append(self._build(length=length))
 
 
 class CoPolymer(Molecule):
@@ -697,18 +739,23 @@ class CoPolymer(Molecule):
         return None
 
     def _generate(self):
+        if not self.random_sequence:
+            self._templates = []
+            for idx, length in enumerate(self.lengths):
+                count = int(self.n_mols[idx])
+                if count > 0:
+                    mol = self._build(length=length, sequence=self.sequence)
+                    mol.name = f"{self.name}_{length}mer_{self.sequence}"
+                    self._templates.append((mol, count))
+            return
+        self._molecules = []
         for idx, length in enumerate(self.lengths):
-            for i in range(self.n_mols[idx]):
-                if self.random_sequence:
-                    sequence = random.choices(
-                        ["A", "B"], [self.AB_ratio, 1 - self.AB_ratio], k=length
-                    )
-                    self._A_count += sequence.count("A")
-                    self._B_count += sequence.count("B")
-                    _length = 1
-                else:
-                    sequence = self.sequence
-                    _length = length
-                mol = self._build(length=_length, sequence=sequence)
+            for _ in range(self.n_mols[idx]):
+                sequence = random.choices(
+                    ["A", "B"], [self.AB_ratio, 1 - self.AB_ratio], k=length
+                )
+                self._A_count += sequence.count("A")
+                self._B_count += sequence.count("B")
+                mol = self._build(length=1, sequence=sequence)
                 mol.name = f"{self.name}_{length}mer_{sequence}"
                 self._molecules.append(mol)
